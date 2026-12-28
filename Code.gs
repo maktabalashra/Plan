@@ -6,7 +6,7 @@ var HEAD = ['الوحدة','المهمة','اليوم','التاريخ المي�
 
 // شغّلي هذه الدالة مرة واحدة من داخل المحرر
 function setup() {
-  sheet('القوائم'); sheet('المسودات'); sheet('الاعتمادات');
+  sheet('القوائم'); sheet('المسودات'); sheet('الاعتمادات'); sheet('الملاحظات');
   var ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName('المستخدمين')) {
     var u = ss.insertSheet('المستخدمين');
@@ -68,7 +68,27 @@ function doPost(e) {
         if (all) all = all.filter(function (r) { return ok.indexOf(r[0]) > -1; });
       }
       if (!all) appr = appr.filter(function (r) { return r[0] === unit; });
-      return out({ rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr });
+      return out({ rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr,
+        viewer: seeAll(unit), unread: editor ? myNotes(unit).filter(function (r) { return r[4] !== 'نعم'; }).length : 0 });
+    }
+    if (q.action === 'note') {
+      var to = String(q.to || ''), text = String(q.text || '').trim().slice(0, 2000);
+      if (!seeAll(unit)) return out({ error: 'ليست لديك صلاحية إرسال الملاحظات' });
+      if (UNITS.indexOf(to) < 0 || to === unit || !text) return out({ error: 'اختاري الوحدة واكتبي الملاحظة' });
+      var lk = LockService.getScriptLock(); lk.waitLock(20000);
+      try { sheet('الملاحظات').appendRow([to, Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd'), unit, safe(text), 'لا']); }
+      finally { lk.releaseLock(); }
+      try { notify([to], 'ملاحظة واردة', 'وصلتكم ملاحظة من مكتب إشراف الداخل'); } catch (err) { console.error(err); }
+      return out({ ok: true });
+    }
+    if (q.action === 'notes') {
+      if (UNITS.indexOf(unit) < 0) return out({ notes: [] });
+      var lk2 = LockService.getScriptLock(); lk2.waitLock(20000);
+      try {
+        var notes = myNotes(unit), s = sheet('الملاحظات');
+        s.getDataRange().getDisplayValues().forEach(function (r, i) { if (i && r[0] === unit && r[4] !== 'نعم') s.getRange(i + 1, 5).setValue('نعم'); });
+      } finally { lk2.releaseLock(); }
+      return out({ notes: notes.reverse() });
     }
     if (q.action === 'save' || q.action === 'draft' || q.action === 'approve') {
       if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
@@ -99,7 +119,7 @@ function doPost(e) {
           approved = read(a).some(function (r) { return r[0] === unit; });
         }
       } finally { lock.releaseLock(); }
-      if (q.action === 'approve') try { notify(unit); } catch (err) { console.error(err); }
+      if (q.action === 'approve') try { notifyApproval(unit); } catch (err) { console.error(err); }
       return out({ ok: true, approved: approved });
     }
     return out({ error: 'طلب غير معروف' });
@@ -134,23 +154,25 @@ function seeAll(unit) {
 }
 function read(s) { return s.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; }); }
 // إشعار من لديهن صلاحية الاطلاع. المفاتيح في: Project Settings ← Script Properties
-function notify(unit) {
-  var p = PropertiesService.getScriptProperties(), app = p.getProperty('ONESIGNAL_APP_ID'), key = p.getProperty('ONESIGNAL_KEY');
-  if (!app || !key) return;
+function myNotes(unit) { return read(sheet('الملاحظات')).filter(function (r) { return r[0] === unit; }); }
+function notifyApproval(unit) {
   var to = users().getDataRange().getDisplayValues().slice(1)
     .filter(function (r) { return String(r[3]).trim() === 'نعم' && r[0].trim() !== unit; })
     .map(function (r) { return r[0].trim(); });
-  if (!to.length) return;
-  var text = 'أرسلت ' + unit + ' خطتها بعد اعتمادها';
+  notify(to, 'خطة معتمدة', 'أرسلت ' + unit + ' خطتها بعد اعتمادها');
+}
+function notify(to, title, text) {
+  var p = PropertiesService.getScriptProperties(), app = p.getProperty('ONESIGNAL_APP_ID'), key = p.getProperty('ONESIGNAL_KEY');
+  if (!app || !key || !to.length) return;
   var body = { app_id: app, target_channel: 'push', include_aliases: { external_id: to },
-    headings: { en: 'خطة معتمدة', ar: 'خطة معتمدة' }, contents: { en: text, ar: text } };
+    headings: { en: title, ar: title }, contents: { en: text, ar: text } };
   if (p.getProperty('SITE_URL')) body.url = p.getProperty('SITE_URL');
   var res = UrlFetchApp.fetch('https://api.onesignal.com/notifications', { method: 'post', contentType: 'application/json',
     headers: { Authorization: 'Key ' + key }, payload: JSON.stringify(body), muteHttpExceptions: true });
   console.log(res.getContentText());
 }
 // شغّليها مرة من المحرر لمنح صلاحية الإرسال وتجربة الإشعار
-function testNotify() { UrlFetchApp.getRequest('https://api.onesignal.com'); notify('وحدة تجريبية'); }
+function testNotify() { UrlFetchApp.getRequest('https://api.onesignal.com'); notifyApproval('وحدة تجريبية'); }
 function safe(v) { v = String(v || ''); return /^[=+\-@]/.test(v) ? "'" + v : v; }
 function write(s, unit, mine, n) {
   n = n || HEAD.length;
@@ -166,7 +188,7 @@ function sheet(name) {
   var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName(name);
   if (s) return s;
   s = ss.insertSheet(name);
-  var rows = [name === 'الاعتمادات' ? ['الوحدة','الاسم','المسمى الوظيفي','التوقيع','تاريخ الاعتماد','حجم التوقيع'] : HEAD];
+  var rows = [name === 'الملاحظات' ? ['الوحدة','التاريخ','من','الملاحظة','مقروءة'] : name === 'الاعتمادات' ? ['الوحدة','الاسم','المسمى الوظيفي','التوقيع','تاريخ الاعتماد','حجم التوقيع'] : HEAD];
   if (name === 'القوائم') {
     var places = ['المكتب','مكتب إشراف الداخل','عن بعد','زيارة ميدانية في المراكز','مقر مؤسسة الإخلاص'];
     rows = [['مكان الإقامة']].concat(places.map(function (p) { return [p]; }));
