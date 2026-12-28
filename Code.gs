@@ -86,18 +86,20 @@ function doPost(e) {
             signs = (q.signs || []).map(function (x) {
               var name = String(x.name || '').trim(), title = String(x.title || '').trim(), img = String(x.img || '');
               if (!name || !title || img.length > 49000 || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(img)) throw new Error('بيانات التوقيع غير مكتملة');
-              return [unit, safe(name), safe(title), img, day];
+              return [unit, safe(name), safe(title), img, day, String(Math.min(220, Math.max(60, Number(x.size) || 110)))];
             });
             if (!mine.length || !signs.length) throw new Error('لا يمكن اعتماد خطة بدون مهام أو توقيع');
           }
           // أي تعديل على الخطة يلغي اعتمادها السابق
           var a = sheet('الاعتمادات');
-          if (changed || signs.length) write(a, unit, [], 5);
+          if (!a.getRange(1,6).getValue()) a.getRange(1,6).setValue('حجم التوقيع');
+          if (changed || signs.length) write(a, unit, [], 6);
           write(sheet('الخطط'), unit, mine); write(sheet('المسودات'), unit, []);
-          if (signs.length) write(a, unit, signs, 5);
+          if (signs.length) write(a, unit, signs, 6);
           approved = read(a).some(function (r) { return r[0] === unit; });
         }
       } finally { lock.releaseLock(); }
+      if (q.action === 'approve') try { notify(unit); } catch (err) { console.error(err); }
       return out({ ok: true, approved: approved });
     }
     return out({ error: 'طلب غير معروف' });
@@ -131,10 +133,30 @@ function seeAll(unit) {
   return users().getDataRange().getDisplayValues().slice(1).some(function (r) { return r[0].trim() === unit && String(r[3]).trim() === 'نعم'; });
 }
 function read(s) { return s.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; }); }
+// إشعار من لديهن صلاحية الاطلاع. المفاتيح في: Project Settings ← Script Properties
+function notify(unit) {
+  var p = PropertiesService.getScriptProperties(), app = p.getProperty('ONESIGNAL_APP_ID'), key = p.getProperty('ONESIGNAL_KEY');
+  if (!app || !key) return;
+  var to = users().getDataRange().getDisplayValues().slice(1)
+    .filter(function (r) { return String(r[3]).trim() === 'نعم' && r[0].trim() !== unit; })
+    .map(function (r) { return r[0].trim(); });
+  if (!to.length) return;
+  var text = 'أرسلت ' + unit + ' خطتها بعد اعتمادها';
+  var body = { app_id: app, target_channel: 'push', include_aliases: { external_id: to },
+    headings: { en: 'خطة معتمدة', ar: 'خطة معتمدة' }, contents: { en: text, ar: text } };
+  if (p.getProperty('SITE_URL')) body.url = p.getProperty('SITE_URL');
+  var res = UrlFetchApp.fetch('https://api.onesignal.com/notifications', { method: 'post', contentType: 'application/json',
+    headers: { Authorization: 'Key ' + key }, payload: JSON.stringify(body), muteHttpExceptions: true });
+  console.log(res.getContentText());
+}
+// شغّليها مرة من المحرر لمنح صلاحية الإرسال وتجربة الإشعار
+function testNotify() { UrlFetchApp.getRequest('https://api.onesignal.com'); notify('وحدة تجريبية'); }
 function safe(v) { v = String(v || ''); return /^[=+\-@]/.test(v) ? "'" + v : v; }
 function write(s, unit, mine, n) {
   n = n || HEAD.length;
-  var all = read(s).filter(function (r) { return r[0] !== unit; }).concat(mine);
+  var all = read(s).filter(function (r) { return r[0] !== unit; }).concat(mine).map(function (r) {
+    var row = r.slice(0, n); while (row.length < n) row.push(''); return row;
+  });
   if (all.length) s.getRange(2,1,all.length,n).setNumberFormat('@').setValues(all);
   var extra = s.getLastRow() - 1 - all.length;
   if (extra > 0) s.getRange(all.length + 2, 1, extra, n).clearContent();
@@ -144,7 +166,7 @@ function sheet(name) {
   var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName(name);
   if (s) return s;
   s = ss.insertSheet(name);
-  var rows = [name === 'الاعتمادات' ? ['الوحدة','الاسم','المسمى الوظيفي','التوقيع','تاريخ الاعتماد'] : HEAD];
+  var rows = [name === 'الاعتمادات' ? ['الوحدة','الاسم','المسمى الوظيفي','التوقيع','تاريخ الاعتماد','حجم التوقيع'] : HEAD];
   if (name === 'القوائم') {
     var places = ['المكتب','مكتب إشراف الداخل','عن بعد','زيارة ميدانية في المراكز','مقر مؤسسة الإخلاص'];
     rows = [['مكان الإقامة']].concat(places.map(function (p) { return [p]; }));

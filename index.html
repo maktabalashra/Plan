@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#7a1f2b">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>الخطط التشغيلية للوحدات</title>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -36,12 +39,12 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 #ap{background:var(--text);color:#fff}
 .sigs{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px;break-inside:avoid}
 .sig{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:#fff;color:#222;text-align:center}
-.sig img{display:block;height:64px;max-width:200px;object-fit:contain;margin:4px auto}
-#dlg{width:min(440px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;margin:auto}
+.sig img,#dlg .pv{display:block;max-width:100%;object-fit:contain;margin:4px auto}
+#dlg{width:min(560px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;margin:auto}
 #dlg fieldset{border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:10px}
 #dlg input{width:100%;margin:4px 0 8px}
 #dlg canvas{width:100%;background:#fff;border:2px dashed var(--line);border-radius:10px;touch-action:none;cursor:crosshair}
-@media print{#ap,#dlg,.hsd,.topbar,.bar,#edit,#filter,#others,#note,#msg{display:none!important}body{padding:0!important;margin:0!important;background:#fff}#print{display:block!important}th{color:#000;background:#eee}@page{size:A4 landscape}}
+@media print{#bell,#inst,#ap,#dlg,.hsd,.topbar,.bar,#edit,#filter,#others,#note,#msg{display:none!important}body{padding:0!important;margin:0!important;background:#fff}#print{display:block!important}th{color:#000;background:#eee}@page{size:A4 landscape}}
 </style>
 </head>
 <body class="home">
@@ -49,6 +52,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 <div class="wrap">
 <div class="vision">رؤيتنا<b>إتقان القرآن الكريم وتعظيم أثره</b><span id="today"></span></div>
 <div id="cal"></div>
+<div class="bar" id="inst"><button type="button" class="btn" id="install">⬇ تحميل التطبيق</button></div>
 <h2 class="grp-t">وحدات الإشراف</h2>
 <div class="grid" id="units"></div>
 <form id="login" class="card" style="max-width:420px;margin:30px auto" hidden>
@@ -64,6 +68,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
     <button class="btn light" onclick="doPrint()">طباعة</button>
     <button class="btn light" onclick="logout()">خروج</button>
     <button class="btn" id="ap" onclick="openApprove()">✔ اعتماد الخطة</button>
+    <button class="btn light" id="bell" hidden>🔔 تفعيل الإشعارات</button>
     <span id="state" role="status"></span>
   </div>
   <p id="note" hidden>هذه مسودة سابقة، وستُعتمد عند أول تعديل.</p>
@@ -111,7 +116,7 @@ function dates(iso) {
 const now = dates(new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10));
 $('today').textContent = now[0] + '، ' + now[2] + ' — ' + now[1];
 function say(t) { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(timer); timer = setTimeout(() => $('msg').hidden = true, 3500); }
-const HOME = [...document.querySelectorAll('.wrap>.vision, #cal, .wrap>.grp-t, #units')];
+const HOME = [...document.querySelectorAll('.wrap>.vision, #cal, #inst, .wrap>.grp-t, #units')];
 function view(v) {
   HOME.forEach(e => e.hidden = v !== 'home');
   ['login','plan'].forEach(i => $(i).hidden = i !== v);
@@ -154,6 +159,7 @@ async function open_() {
   $('pt').textContent = boss ? 'خطط جميع الوحدات' : 'خطة ' + unit;
   $('add').hidden = $('ap').hidden = $('mine').hidden = $('edit').hidden = boss;
   appr = res.appr || [];
+  bell(!!res.all);
   $('print').className = boss ? 'show' : '';
   $('edit').innerHTML = '';
   all = res.all; $('state').textContent = ''; $('others').innerHTML = '';
@@ -207,7 +213,7 @@ function save() {
 let appr = [];
 function signs(u) {
   const s = appr.filter(a => a[0] === u);
-  return s.length ? `<div class="sigs">${s.map(a => `<div class="sig"><b>${esc(a[1])}</b><br>${esc(a[2])}<img src="${esc(a[3])}" alt="توقيع ${esc(a[1])}">${esc(dates(a[4])[2])}</div>`).join('')}</div>` : '';
+  return s.length ? `<div class="sigs">${s.map(a => `<div class="sig"><b>${esc(a[1])}</b><br>${esc(a[2])}<img src="${esc(a[3])}" style="height:${Number(a[5]) || 110}px" alt="توقيع ${esc(a[1])}">${esc(dates(a[4])[2])}</div>`).join('')}</div>` : '';
 }
 function status() {
   if (!UNITS.includes(unit)) return;
@@ -218,18 +224,22 @@ function openApprove() {
   if (!collect().length) return say('أضيفي مهمة واحدة على الأقل');
   $('signers').innerHTML = $('derr').textContent = '';
   const old = appr.filter(a => a[0] === unit);
-  if (old.length) old.forEach(a => addSigner(a[1], a[2], a[3])); else addSigner();
+  if (old.length) old.forEach(a => addSigner(a[1], a[2], a[3], a[5])); else addSigner();
   $('dlg').showModal();
 }
-function addSigner(name, title, img) {
+function addSigner(name, title, img, size) {
   const f = document.createElement('fieldset');
-  f.innerHTML = `<label>الاسم<input class="n" value="${esc(name)}"></label><label>المسمى الوظيفي<input class="t" value="${esc(title)}"></label><p>وقّعي داخل المربع، أو ارفعي صورة التوقيع</p><canvas width="360" height="130"></canvas><input type="file" accept="image/*" aria-label="رفع صورة التوقيع"><button type="button" class="del">مسح التوقيع</button> <button type="button" class="del">حذف الاسم</button>`;
+  f.innerHTML = `<label>الاسم<input class="n" value="${esc(name)}"></label><label>المسمى الوظيفي<input class="t" value="${esc(title)}"></label><p>وقّعي داخل المربع، أو ارفعي صورة التوقيع</p><canvas width="600" height="220"></canvas><input type="file" accept="image/*" aria-label="رفع صورة التوقيع"><button type="button" class="del">مسح التوقيع</button> <button type="button" class="del">حذف الاسم</button><label>حجم التوقيع<input type="range" class="s" min="60" max="220" step="10" value="${Number(size) || 110}"></label><img class="pv" alt="معاينة حجم التوقيع" hidden>`;
+  const pv = f.querySelector('.pv'), range = f.querySelector('.s');
+  const preview = () => { pv.hidden = !c.dataset.signed; if (!pv.hidden) pv.src = trim(c).toDataURL(); pv.style.height = range.value + 'px'; };
+  range.oninput = preview;
   const c = f.querySelector('canvas'), x = c.getContext('2d'), [clear, remove] = f.querySelectorAll('.del');
-  const reset = () => { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); delete c.dataset.signed; };
-  const picture = src => { const i = new Image(); i.onload = () => { reset(); const k = Math.min(c.width / i.width, c.height / i.height); x.drawImage(i, (c.width - i.width * k) / 2, (c.height - i.height * k) / 2, i.width * k, i.height * k); c.dataset.signed = 1; }; i.onerror = () => say('تعذر قراءة الصورة'); i.src = src; };
+  const reset = () => { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); delete c.dataset.signed; preview(); };
+  const picture = src => { const i = new Image(); i.onload = () => { reset(); const k = Math.min(c.width / i.width, c.height / i.height); x.drawImage(i, (c.width - i.width * k) / 2, (c.height - i.height * k) / 2, i.width * k, i.height * k); c.dataset.signed = 1; preview(); }; i.onerror = () => say('تعذر قراءة الصورة'); i.src = src; };
   const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
-  c.onpointerdown = e => { c.setPointerCapture(e.pointerId); x.lineWidth = 2.5; x.lineCap = 'round'; x.strokeStyle = '#111'; x.beginPath(); x.moveTo(...at(e)); };
+  c.onpointerdown = e => { c.setPointerCapture(e.pointerId); x.lineWidth = 4; x.lineCap = 'round'; x.strokeStyle = '#111'; x.beginPath(); x.moveTo(...at(e)); };
   c.onpointermove = e => { if (!c.hasPointerCapture(e.pointerId)) return; x.lineTo(...at(e)); x.stroke(); c.dataset.signed = 1; };
+  c.onpointerup = preview;
   f.querySelector('[type=file]').onchange = e => { const file = e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => picture(r.result); r.readAsDataURL(file); };
   clear.onclick = () => { reset(); f.querySelector('[type=file]').value = ''; };
   remove.onclick = () => { if ($('signers').children.length > 1) f.remove(); };
@@ -238,8 +248,8 @@ function addSigner(name, title, img) {
 }
 async function approve() {
   const list = [...$('signers').children].map(f => {
-    const c = f.querySelector('canvas'), png = c.toDataURL();
-    return {name: f.querySelector('.n').value.trim(), title: f.querySelector('.t').value.trim(), img: !c.dataset.signed ? '' : png.length < 45000 ? png : c.toDataURL('image/jpeg', .8)};
+    const c = trim(f.querySelector('canvas')), signed = f.querySelector('canvas').dataset.signed, png = c.toDataURL();
+    return {name: f.querySelector('.n').value.trim(), title: f.querySelector('.t').value.trim(), size: f.querySelector('.s').value, img: !signed ? '' : png.length < 45000 ? png : c.toDataURL('image/jpeg', .7)};
   });
   if (list.some(s => !s.name || !s.title || !s.img)) return $('derr').textContent = 'أكملي الاسم والمسمى والتوقيع لكل اسم';
   $('ok').disabled = true; $('derr').textContent = 'جارٍ الاعتماد…';
@@ -248,11 +258,26 @@ async function approve() {
     const r = await api({action:'approve', rows: collect(), signs: list});
     if (!r.approved) throw new Error('لم يتم الاعتماد، تأكدي من تحديث الخادم');
     const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
-    appr = appr.filter(a => a[0] !== unit).concat(list.map(s => [unit, s.name, s.title, s.img, day]));
+    appr = appr.filter(a => a[0] !== unit).concat(list.map(s => [unit, s.name, s.title, s.img, day, s.size]));
     dirty = false; $('note').hidden = true; $('state').textContent = 'تم الاعتماد ✓';
     status(); render(); $('dlg').close();
   } catch (e) { $('derr').textContent = e.message; if (dirty) changed(); }
   $('ok').disabled = false;
+}
+// يقص الفراغ الأبيض حول التوقيع حتى يظهر بحجمه الحقيقي
+function trim(c) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let l = c.width, t = c.height, r = -1, b = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const i = (y * c.width + x) * 4;
+    if (Math.min(d[i], d[i + 1], d[i + 2]) < 190) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+  }
+  if (r < 0) return c;
+  const o = document.createElement('canvas'), p = 6;
+  o.width = r - l + 1 + p * 2; o.height = b - t + 1 + p * 2;
+  const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height);
+  g.drawImage(c, l, t, r - l + 1, b - t + 1, p, p, r - l + 1, b - t + 1);
+  return o;
 }
 function table(u, rows) {
   return `<h2>${u}</h2><div class="scroll">` + (rows.length
@@ -295,6 +320,42 @@ async function logout() {
   if (dirty && token) { await save(); if (dirty) return say('لم تُحفظ آخر التعديلات، تأكدي من الإنترنت ثم أعيدي المحاولة'); }
   clearTimeout(later); all = null; appr = []; $('dlg').close(); $('from').value = $('to').value = '';
   token = ''; sessionStorage.removeItem('s'); document.querySelector('#plan .bar').hidden = false; home();
+}
+// ===== التطبيق والإشعارات =====
+const ONESIGNAL_APP_ID = ''; // ضعي هنا App ID من OneSignal
+const BASE = location.pathname.replace(/[^/]*$/, '');
+const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('OneSignalSDKWorker.js').catch(() => {});
+let prompt_ = null;
+$('install').hidden = installed;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; });
+addEventListener('appinstalled', () => $('install').hidden = true);
+$('install').onclick = () => {
+  if (prompt_) { prompt_.prompt(); prompt_ = null; }
+  else alert('في الآيفون: افتحي الموقع في Safari ثم زر المشاركة ← «إضافة إلى الشاشة الرئيسية».\nفي غيره: قائمة المتصفح ← «تثبيت التطبيق».');
+};
+let push = null;
+if (ONESIGNAL_APP_ID) {
+  const s = document.createElement('script'); s.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js'; s.defer = true; document.head.appendChild(s);
+  push = new Promise(done => (window.OneSignalDeferred = window.OneSignalDeferred || []).push(async o => {
+    await o.init({appId: ONESIGNAL_APP_ID, serviceWorkerPath: (BASE + 'OneSignalSDKWorker.js').slice(1), serviceWorkerParam: {scope: BASE}});
+    done(o);
+  }));
+}
+async function bell(viewer) {
+  const who = unit;
+  $('bell').hidden = !viewer || !push;
+  if (!push) return;
+  const o = await push;
+  // ربط الجهاز بالحساب، وفكه إذا دخل حساب بلا صلاحية اطلاع
+  if (viewer) await o.login(who); else await o.logout();
+  const label = () => $('bell').textContent = o.User.PushSubscription.optedIn ? '🔔 الإشعارات مفعلة' : '🔔 تفعيل الإشعارات';
+  label();
+  $('bell').onclick = async () => {
+    if (!o.Notifications.isPushSupported()) return alert('الإشعارات غير مدعومة هنا. في الآيفون حمّلي التطبيق أولاً ثم افتحيه من الشاشة الرئيسية.');
+    await o.User.PushSubscription.optIn(); label();
+    if (!o.Notifications.permission) say('لم يُسمح بالإشعارات، فعّليها من إعدادات المتصفح');
+  };
 }
 window.onbeforeunload = () => dirty || undefined;
 try { const s = JSON.parse(sessionStorage.getItem('s')); if (s) {
