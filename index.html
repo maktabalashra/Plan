@@ -72,7 +72,7 @@ let unit = '', token = '', dirty = false, timer;
 const OTHER = '__other';
 // قوائم احتياطية، والأساس ورقة «القوائم» في قوقل شيت
 let lists = {places:['المكتب','مكتب إشراف الداخل','عن بعد','زيارة ميدانية في المراكز','مقر مؤسسة الإخلاص']};
-const HOURS = ['¼','½','¾','١','١½','٢','٢½','٣','٤','٥','٦','٧','٨','٩','١٠','مرن حسب الحاجة'];
+const HOURS = ['١','٢','٣','٤','٥','٦','٧','٨','٩','١٠','مرن حسب الحاجة'];
 const F = (cal, o) => new Intl.DateTimeFormat('ar-SA-u-ca-' + cal, Object.assign({timeZone:'UTC'}, o));
 const long = {day:'numeric', month:'long', year:'numeric'};
 function dates(iso) {
