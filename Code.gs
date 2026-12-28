@@ -5,6 +5,7 @@ var HEAD = ['الوحدة','المهمة','اليوم','التاريخ المي�
 
 // شغّلي هذه الدالة مرة واحدة من داخل المحرر
 function setup() {
+  sheet('القوائم'); sheet('المسودات');
   var ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName('المستخدمين')) {
     var u = ss.insertSheet('المستخدمين');
@@ -52,19 +53,20 @@ function doPost(e) {
     if (q.action === 'login') return out(login(q, cache));
     var unit = cache.get('t_' + q.token);
     if (!unit) return out({ error: 'انتهت الجلسة، سجلي الدخول من جديد', expired: true });
-    if (q.action === 'load') return out({ rows: plans().filter(function (r) { return unit === BOSS || r[0] === unit; }) });
-    if (q.action === 'save') {
+    if (q.action === 'load') {
+      var draft = unit === BOSS ? [] : read(sheet('المسودات')).filter(function (r) { return r[0] === unit; });
+      var rows = draft.length ? draft : read(sheet('الخطط')).filter(function (r) { return unit === BOSS || r[0] === unit; });
+      return out({ rows: rows, draft: draft.length > 0, lists: lists() });
+    }
+    if (q.action === 'save' || q.action === 'draft') {
       if (unit === BOSS) return out({ error: 'حساب المديرة للاطلاع فقط' });
       var lock = LockService.getScriptLock(); lock.waitLock(20000);
       try {
         var mine = q.rows.map(function (r) {
           return [unit].concat(r.slice(1, HEAD.length).map(function (v) { v = String(v || ''); return /^[=+\-@]/.test(v) ? "'" + v : v; }));
         });
-        var all = plans().filter(function (r) { return r[0] !== unit; }).concat(mine);
-        var s = SpreadsheetApp.getActive().getSheetByName('الخطط');
-        if (all.length) s.getRange(2,1,all.length,HEAD.length).setNumberFormat('@').setValues(all);
-        var extra = s.getLastRow() - 1 - all.length;
-        if (extra > 0) s.getRange(all.length + 2, 1, extra, HEAD.length).clearContent();
+        if (q.action === 'draft') write(sheet('المسودات'), unit, mine);
+        else { write(sheet('الخطط'), unit, mine); write(sheet('المسودات'), unit, []); }
       } finally { lock.releaseLock(); }
       return out({ ok: true });
     }
@@ -83,5 +85,32 @@ function login(q, cache) {
   var token = Utilities.getUuid(); cache.put('t_' + token, q.unit, 21600);
   return { token: token };
 }
-function plans() { return SpreadsheetApp.getActive().getSheetByName('الخطط').getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; }); }
+function read(s) { return s.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; }); }
+function write(s, unit, mine) {
+  var all = read(s).filter(function (r) { return r[0] !== unit; }).concat(mine);
+  if (all.length) s.getRange(2,1,all.length,HEAD.length).setNumberFormat('@').setValues(all);
+  var extra = s.getLastRow() - 1 - all.length;
+  if (extra > 0) s.getRange(all.length + 2, 1, extra, HEAD.length).clearContent();
+}
+// تُنشئ الورقة تلقائياً إن لم تكن موجودة
+function sheet(name) {
+  var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName(name);
+  if (s) return s;
+  s = ss.insertSheet(name);
+  var rows = [HEAD];
+  if (name === 'القوائم') {
+    var places = ['المكتب','مكتب إشراف الداخل','عن بعد','زيارة ميدانية في المراكز','مقر مؤسسة الإخلاص'];
+    var hours = ['ربع ساعة','نصف ساعة','ساعة','ساعتان','٣ ساعات','٤ ساعات','٥ ساعات','مرن حسب الحاجة','—'];
+    rows = [['مكان الإقامة','عدد الساعات']].concat(hours.map(function (h, i) { return [places[i] || '', h]; }));
+  }
+  s.getRange(1,1,s.getMaxRows(),rows[0].length).setNumberFormat('@');
+  s.getRange(1,1,rows.length,rows[0].length).setValues(rows);
+  s.setRightToLeft(true).setFrozenRows(1);
+  return s;
+}
+function lists() {
+  var v = sheet('القوائم').getDataRange().getDisplayValues().slice(1);
+  function col(i) { return v.map(function (r) { return String(r[i] || '').trim(); }).filter(String); }
+  return { places: col(0), hours: col(1) };
+}
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
