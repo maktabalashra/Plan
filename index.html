@@ -155,7 +155,7 @@ function addTask(r) {
     c.querySelectorAll('select').forEach(s => s.nextElementSibling.hidden = s.value !== OTHER);
   };
   c.oninput = () => { dirty = true; show(); };
-  c.querySelector('.del').onclick = e => { const b = e.target; if (b.dataset.sure) { c.remove(); dirty = true; } else { b.dataset.sure = 1; b.textContent = 'تأكيد الحذف'; } };
+  c.querySelector('.del').onclick = e => { const b = e.target; if (b.dataset.sure) { const draft = dirty || !$('note').hidden; c.remove(); save(draft && !!$('rows').children.length); } else { b.dataset.sure = 1; b.textContent = 'تأكيد الحذف'; } };
   show(); $('rows').appendChild(c);
   if (isNew) { dirty = true; c.querySelector('input').focus(); }
 }
@@ -170,7 +170,7 @@ async function save(draft) {
   const rows = collect();
   if (draft && !rows.length) return say('أضيفي مهمة قبل حفظ المسودة');
   $('save').disabled = $('draft').disabled = true;
-  try { await api({action: draft ? 'draft' : 'save', rows}); dirty = false; $('note').hidden = !draft; say(draft ? 'حُفظت المسودة' : 'حُفظت الخطة'); } catch (e) { fail(e); }
+  try { await api({action: draft ? 'draft' : 'save', rows}); dirty = false; $('note').hidden = !draft; say(draft ? 'حُفظت المسودة' : 'حُفظت الخطة'); } catch (e) { dirty = true; fail(e); }
   $('save').disabled = $('draft').disabled = false;
 }
 function doPrint() { if (unit !== BOSS) $('print').innerHTML = table(unit, collect()); window.print(); }
