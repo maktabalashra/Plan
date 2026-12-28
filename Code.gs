@@ -100,8 +100,7 @@ function sheet(name) {
   var rows = [HEAD];
   if (name === 'القوائم') {
     var places = ['المكتب','مكتب إشراف الداخل','عن بعد','زيارة ميدانية في المراكز','مقر مؤسسة الإخلاص'];
-    var hours = ['ربع ساعة','نصف ساعة','ساعة','ساعتان','٣ ساعات','٤ ساعات','٥ ساعات','مرن حسب الحاجة','—'];
-    rows = [['مكان الإقامة','عدد الساعات']].concat(hours.map(function (h, i) { return [places[i] || '', h]; }));
+    rows = [['مكان الإقامة']].concat(places.map(function (p) { return [p]; }));
   }
   s.getRange(1,1,s.getMaxRows(),rows[0].length).setNumberFormat('@');
   s.getRange(1,1,rows.length,rows[0].length).setValues(rows);
@@ -110,7 +109,6 @@ function sheet(name) {
 }
 function lists() {
   var v = sheet('القوائم').getDataRange().getDisplayValues().slice(1);
-  function col(i) { return v.map(function (r) { return String(r[i] || '').trim(); }).filter(String); }
-  return { places: col(0), hours: col(1) };
+  return { places: v.map(function (r) { return String(r[0]).trim(); }).filter(String) };
 }
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

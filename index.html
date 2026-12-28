@@ -20,14 +20,15 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 #msg{position:fixed;bottom:16px;right:16px;left:16px;max-width:420px;margin:auto;background:var(--text);color:#fff;padding:12px;border-radius:10px;text-align:center;z-index:50}
 #print{display:none}#print.show{display:block}
 .wrap:has(#plan:not([hidden])){max-width:1300px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:10px;align-items:start}
-.task{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.task label{margin:0;font-size:12px;min-width:0}
-.task input,.task select{display:block;width:100%;height:38px;margin-top:2px;padding:4px 10px;font-size:13px;font-weight:400;border-radius:10px}
-.task .wide,.task .foot{grid-column:1/-1}
-.foot{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.task .when{margin:0;font-size:12px}
-.del{border:0;border-radius:8px;background:#f3e9e4;color:var(--primary);font:inherit;font-size:12px;font-weight:700;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.task{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+@media(max-width:800px){.task{grid-template-columns:1fr 1fr;padding:16px}}
+@media(max-width:480px){.task{grid-template-columns:1fr}}
+.task label{margin:0;font-size:15px;min-width:0;align-self:start}
+.task input,.task select{display:block;width:100%;height:52px;margin-top:4px;font-weight:400}
+.task .oth input{margin-top:8px}
+.task .foot{grid-column:1/-1}
+.task .when{margin:0 0 10px;font-size:16px}
+.del{border:0;border-radius:10px;background:#f3e9e4;color:var(--primary);font:inherit;font-weight:700;padding:12px 20px;cursor:pointer}
 #note{color:var(--primary);font-weight:700;margin-bottom:10px}
 @media print{.hsd,.topbar,.bar,#edit,#msg{display:none!important}body{padding:0!important;margin:0!important;background:#fff}#print{display:block!important}th{color:#000;background:#eee}@page{size:A4 landscape}}
 </style>
@@ -70,7 +71,8 @@ const esc = s => String(s || '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) 
 let unit = '', token = '', dirty = false, timer;
 const OTHER = '__other';
 // قوائم احتياطية، والأساس ورقة «القوائم» في قوقل شيت
-let lists = {places:['المكتب','مكتب إشراف الداخل','عن بعد','زيارة ميدانية في المراكز','مقر مؤسسة الإخلاص'], hours:['ربع ساعة','نصف ساعة','ساعة','ساعتان','٣ ساعات','٤ ساعات','٥ ساعات','مرن حسب الحاجة','—']};
+let lists = {places:['المكتب','مكتب إشراف الداخل','عن بعد','زيارة ميدانية في المراكز','مقر مؤسسة الإخلاص']};
+const HOURS = ['¼','½','¾','١','١½','٢','٢½','٣','٤','٥','٦','٧','٨','٩','١٠','مرن حسب الحاجة'];
 const F = (cal, o) => new Intl.DateTimeFormat('ar-SA-u-ca-' + cal, Object.assign({timeZone:'UTC'}, o));
 const long = {day:'numeric', month:'long', year:'numeric'};
 function dates(iso) {
@@ -118,7 +120,7 @@ $('login').onsubmit = async e => {
 };
 async function open_() {
   const res = await api({action:'load'}), rows = res.rows, boss = unit === BOSS;
-  if (res.lists) for (const k in lists) if (res.lists[k].length) lists[k] = res.lists[k];
+  if (res.lists && res.lists.places.length) lists.places = res.lists.places;
   $('note').hidden = !res.draft;
   view('plan'); dirty = false;
   $('pt').textContent = boss ? 'خطط جميع الوحدات' : 'خطة ' + unit;
@@ -136,21 +138,21 @@ function table(u, rows) {
 function addTask(r) {
   const isNew = !Array.isArray(r); if (isNew) r = [];
   const iso = (String(r[3]).match(/\d{4}-\d\d-\d\d/) || [''])[0];
-  if (!$('rows')) $('edit').innerHTML = '<div class="cards" id="rows"></div>';
+  if (!$('rows')) $('edit').innerHTML = '<div id="rows"></div>';
   const c = document.createElement('div');
   c.className = 'task';
   const f = (i, label, cls) => `<label class="${cls || ''}">${label}<input data-i="${i}" value="${esc(r[i])}"></label>`;
   // القيمة المحفوظة التي ليست في القائمة تبقى ظاهرة
   const pick = (i, label, items, other) => {
     const v = String(r[i] || ''), all = v && !items.includes(v) ? items.concat(v) : items;
-    return `<label>${label}<select data-i="${i}"><option value="">اختاري</option>${all.map(x => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}${other ? `<option value="${OTHER}">أخرى…</option>` : ''}</select></label>`;
+    return `<label>${label}<select data-i="${i}"><option value="">اختاري</option>${all.map(x => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}${other ? `<option value="${OTHER}">${other}</option>` : ''}</select><span class="oth" hidden><input aria-label="${label}" placeholder="اكتبي هنا"></span></label>`;
   };
-  c.innerHTML = f(1,'المهمة','wide') + `<label>التاريخ (ميلادي)<input type="date" data-i="3" value="${iso}"></label>` + f(5,'المكلف بالمهمة') + pick(6,'مكان الإقامة',lists.places,true) + pick(7,'عدد الساعات',lists.hours)
-    + '<label class="wide oth" hidden>اكتبي المكان<input></label>' + f(8,'المستهدف','wide') + '<div class="foot"><div class="when"></div><button type="button" class="del">حذف المهمة</button></div>';
+  c.innerHTML = f(1,'المهمة') + `<label>التاريخ (ميلادي)<input type="date" data-i="3" value="${iso}"></label>` + f(5,'المكلف بالمهمة') + pick(6,'مكان الإقامة',lists.places,'أخرى…') + pick(7,'عدد الساعات',HOURS,'كتابة يدوية…')
+    + f(8,'المستهدف') + '<div class="foot"><div class="when"></div><button type="button" class="del">حذف المهمة</button></div>';
   const show = () => {
     const d = dates(c.querySelector('[type=date]').value);
     c.querySelector('.when').textContent = d[0] ? `${d[0]} — ${d[2]} — ${d[1]}` : '';
-    c.querySelector('.oth').hidden = c.querySelector('[data-i="6"]').value !== OTHER;
+    c.querySelectorAll('select').forEach(s => s.nextElementSibling.hidden = s.value !== OTHER);
   };
   c.oninput = () => { dirty = true; show(); };
   c.querySelector('.del').onclick = e => { const b = e.target; if (b.dataset.sure) { c.remove(); dirty = true; } else { b.dataset.sure = 1; b.textContent = 'تأكيد الحذف'; } };
@@ -159,7 +161,7 @@ function addTask(r) {
 }
 function collect() {
   return [...document.querySelectorAll('#rows .task')].map(c => {
-    const v = i => { const x = c.querySelector(`[data-i="${i}"]`).value; return (x === OTHER ? c.querySelector('.oth input').value : x).trim(); }, iso = v(3), d = dates(iso);
+    const v = i => { const x = c.querySelector(`[data-i="${i}"]`).value; return (x === OTHER ? c.querySelector(`[data-i="${i}"] + .oth input`).value : x).trim(); }, iso = v(3), d = dates(iso);
     // الميلادي يُحفظ بصيغة 2027-01-17 ليبقى قابلاً للتعديل
     return [unit, v(1), d[0], iso, d[2], v(5), v(6), v(7), v(8)];
   });
