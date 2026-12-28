@@ -6,7 +6,7 @@ var HEAD = ['الوحدة','المهمة','اليوم','التاريخ المي�
 
 // شغّلي هذه الدالة مرة واحدة من داخل المحرر
 function setup() {
-  sheet('القوائم'); sheet('المسودات');
+  sheet('القوائم'); sheet('المسودات'); sheet('الاعتمادات');
   var ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName('المستخدمين')) {
     var u = ss.insertSheet('المستخدمين');
@@ -61,19 +61,44 @@ function doPost(e) {
       var draft = !editor ? [] : read(sheet('المسودات')).filter(function (r) { return r[0] === unit; });
       var saved = read(sheet('الخطط'));
       var rows = draft.length ? draft : saved.filter(function (r) { return r[0] === unit; });
-      return out({ rows: rows, draft: draft.length > 0, lists: lists(), all: seeAll(unit) ? saved : null });
+      var appr = read(sheet('الاعتمادات')), all = seeAll(unit) ? saved : null;
+      // المديرة والسكرتاريا لا تصلهم إلا الخطط المعتمدة
+      if (!editor) {
+        var ok = appr.map(function (r) { return r[0]; });
+        if (all) all = all.filter(function (r) { return ok.indexOf(r[0]) > -1; });
+      }
+      if (!all) appr = appr.filter(function (r) { return r[0] === unit; });
+      return out({ rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr });
     }
-    if (q.action === 'save' || q.action === 'draft') {
+    if (q.action === 'save' || q.action === 'draft' || q.action === 'approve') {
       if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
       var lock = LockService.getScriptLock(); lock.waitLock(20000);
       try {
-        var mine = q.rows.map(function (r) {
-          return [unit].concat(r.slice(1, HEAD.length).map(function (v) { v = String(v || ''); return /^[=+\-@]/.test(v) ? "'" + v : v; }));
-        });
+        var mine = q.rows.map(function (r) { return [unit].concat(r.slice(1, HEAD.length).map(safe)); });
+        var approved = false;
         if (q.action === 'draft') write(sheet('المسودات'), unit, mine);
-        else { write(sheet('الخطط'), unit, mine); write(sheet('المسودات'), unit, []); }
+        else {
+          var plain = function (rows) { return JSON.stringify(rows.map(function (r) { return r.slice(0, HEAD.length).map(function (v) { return String(v).replace(/^'/, ''); }); })); };
+          var changed = plain(read(sheet('الخطط')).filter(function (r) { return r[0] === unit; })) !== plain(mine);
+          var signs = [];
+          if (q.action === 'approve') {
+            var day = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd');
+            signs = (q.signs || []).map(function (x) {
+              var name = String(x.name || '').trim(), title = String(x.title || '').trim(), img = String(x.img || '');
+              if (!name || !title || img.length > 49000 || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(img)) throw new Error('بيانات التوقيع غير مكتملة');
+              return [unit, safe(name), safe(title), img, day];
+            });
+            if (!mine.length || !signs.length) throw new Error('لا يمكن اعتماد خطة بدون مهام أو توقيع');
+          }
+          // أي تعديل على الخطة يلغي اعتمادها السابق
+          var a = sheet('الاعتمادات');
+          if (changed || signs.length) write(a, unit, [], 5);
+          write(sheet('الخطط'), unit, mine); write(sheet('المسودات'), unit, []);
+          if (signs.length) write(a, unit, signs, 5);
+          approved = read(a).some(function (r) { return r[0] === unit; });
+        }
       } finally { lock.releaseLock(); }
-      return out({ ok: true });
+      return out({ ok: true, approved: approved });
     }
     return out({ error: 'طلب غير معروف' });
   } catch (err) { return out({ error: 'تعذر تنفيذ الطلب: ' + err.message }); }
@@ -106,18 +131,20 @@ function seeAll(unit) {
   return users().getDataRange().getDisplayValues().slice(1).some(function (r) { return r[0].trim() === unit && String(r[3]).trim() === 'نعم'; });
 }
 function read(s) { return s.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; }); }
-function write(s, unit, mine) {
+function safe(v) { v = String(v || ''); return /^[=+\-@]/.test(v) ? "'" + v : v; }
+function write(s, unit, mine, n) {
+  n = n || HEAD.length;
   var all = read(s).filter(function (r) { return r[0] !== unit; }).concat(mine);
-  if (all.length) s.getRange(2,1,all.length,HEAD.length).setNumberFormat('@').setValues(all);
+  if (all.length) s.getRange(2,1,all.length,n).setNumberFormat('@').setValues(all);
   var extra = s.getLastRow() - 1 - all.length;
-  if (extra > 0) s.getRange(all.length + 2, 1, extra, HEAD.length).clearContent();
+  if (extra > 0) s.getRange(all.length + 2, 1, extra, n).clearContent();
 }
 // تُنشئ الورقة تلقائياً إن لم تكن موجودة
 function sheet(name) {
   var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName(name);
   if (s) return s;
   s = ss.insertSheet(name);
-  var rows = [HEAD];
+  var rows = [name === 'الاعتمادات' ? ['الوحدة','الاسم','المسمى الوظيفي','التوقيع','تاريخ الاعتماد'] : HEAD];
   if (name === 'القوائم') {
     var places = ['المكتب','مكتب إشراف الداخل','عن بعد','زيارة ميدانية في المراكز','مقر مؤسسة الإخلاص'];
     rows = [['مكان الإقامة']].concat(places.map(function (p) { return [p]; }));

@@ -33,7 +33,15 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 #filter{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0 14px}
 #filter label{margin:0;flex:1 1 170px}
 #note{color:var(--primary);font-weight:700;margin-bottom:10px}
-@media print{.hsd,.topbar,.bar,#edit,#filter,#others,#note,#msg{display:none!important}body{padding:0!important;margin:0!important;background:#fff}#print{display:block!important}th{color:#000;background:#eee}@page{size:A4 landscape}}
+#ap{background:var(--text);color:#fff}
+.sigs{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px;break-inside:avoid}
+.sig{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:#fff;color:#222;text-align:center}
+.sig img{display:block;height:64px;max-width:200px;object-fit:contain;margin:4px auto}
+#dlg{width:min(440px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;margin:auto}
+#dlg fieldset{border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:10px}
+#dlg input{width:100%;margin:4px 0 8px}
+#dlg canvas{width:100%;background:#fff;border:2px dashed var(--line);border-radius:10px;touch-action:none;cursor:crosshair}
+@media print{#ap,#dlg,.hsd,.topbar,.bar,#edit,#filter,#others,#note,#msg{display:none!important}body{padding:0!important;margin:0!important;background:#fff}#print{display:block!important}th{color:#000;background:#eee}@page{size:A4 landscape}}
 </style>
 </head>
 <body class="home">
@@ -55,9 +63,11 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
     <button class="btn light" id="add" onclick="addTask()">إضافة مهمة</button>
     <button class="btn light" onclick="doPrint()">طباعة</button>
     <button class="btn light" onclick="logout()">خروج</button>
+    <button class="btn" id="ap" onclick="openApprove()">✔ اعتماد الخطة</button>
     <span id="state" role="status"></span>
   </div>
   <p id="note" hidden>هذه مسودة سابقة، وستُعتمد عند أول تعديل.</p>
+  <div id="mine"></div>
   <div id="edit"></div>
   <div id="filter" hidden>
     <label>الترتيب<select id="mode"><option value="near">الأقرب موعداً (كل الوحدات)</option><option value="unit">حسب الوحدة</option></select></label>
@@ -69,6 +79,14 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 </section>
 </div>
 <div id="msg" hidden></div>
+<dialog id="dlg">
+  <h2>اعتماد الخطة</h2>
+  <div id="signers"></div>
+  <button type="button" class="btn light" onclick="addSigner()">+ إضافة اسم</button>
+  <p id="derr" role="alert"></p>
+  <button type="button" class="btn" id="ok" onclick="approve()">اعتماد</button>
+  <button type="button" class="btn light" onclick="$('dlg').close()">إلغاء</button>
+</dialog>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbxKUfCf0gIduIe5LZoDEtBE7n543iUUcSuYCdKuzFhztut1m_aBB6huJxs3qV8Dzet3wg/exec';
 const BOSS = 'مديرة مكتب إشراف الداخل';
@@ -134,7 +152,8 @@ async function open_() {
   $('note').hidden = !res.draft;
   view('plan'); dirty = false;
   $('pt').textContent = boss ? 'خطط جميع الوحدات' : 'خطة ' + unit;
-  $('add').hidden = $('edit').hidden = boss;
+  $('add').hidden = $('ap').hidden = $('mine').hidden = $('edit').hidden = boss;
+  appr = res.appr || [];
   $('print').className = boss ? 'show' : '';
   $('edit').innerHTML = '';
   all = res.all; $('state').textContent = ''; $('others').innerHTML = '';
@@ -142,6 +161,7 @@ async function open_() {
   if (boss) $('print').innerHTML = '<p>لا توجد صلاحية اطلاع لهذا الحساب.</p>';
   else rows.forEach(addTask);
   dirty = false;
+  status();
   render();
 }
 let all = null, saving = null, changes = 0, later;
@@ -157,7 +177,7 @@ function render() {
     // القادمة أولاً من الأقرب، ثم السابقة من الأحدث، ثم التي بلا تاريخ
     const rank = d => !d ? 2 : d >= today ? 0 : 1;
     data.sort((a, b) => { const x = isoOf(a), y = isoOf(b); return rank(x) - rank(y) || (rank(x) === 1 ? y.localeCompare(x) : x.localeCompare(y)); });
-    html = data.length ? `<div class="scroll"><table><tr>${['الوحدة', ...HEAD].map(h => `<th>${h}</th>`).join('')}</tr>${data.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` : '<p>لا توجد مهام في هذه الفترة.</p>';
+    html = data.length ? `<div class="scroll"><table><tr>${['الوحدة', ...HEAD].map(h => `<th>${h}</th>`).join('')}</tr>${data.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` + UNITS.filter(u => data.some(r => r[0] === u) && signs(u)).map(u => `<h3>اعتماد ${u}</h3>${signs(u)}`).join('') : '<p>لا توجد مهام معتمدة أو مضافة في هذه الفترة.</p>';
   } else html = UNITS.filter(u => u !== unit).map(u => table(u, data.filter(r => r[0] === u))).join('');
   $(boss ? 'print' : 'others').innerHTML = html;
 }
@@ -172,7 +192,9 @@ function save() {
   clearTimeout(later);
   if (saving) return saving.then(() => dirty && token ? save() : undefined);
   const n = changes, rows = collect();
-  saving = api({action:'save', rows}).then(() => {
+  saving = api({action:'save', rows}).then(res => {
+    if (!res.approved) appr = appr.filter(a => a[0] !== unit);
+    status();
     $('note').hidden = true;
     if (n === changes) { dirty = false; $('state').textContent = 'تم الحفظ ✓'; }
     render();
@@ -182,10 +204,60 @@ function save() {
   }).finally(() => saving = null);
   return saving;
 }
+let appr = [];
+function signs(u) {
+  const s = appr.filter(a => a[0] === u);
+  return s.length ? `<div class="sigs">${s.map(a => `<div class="sig"><b>${esc(a[1])}</b><br>${esc(a[2])}<img src="${esc(a[3])}" alt="توقيع ${esc(a[1])}">${esc(dates(a[4])[2])}</div>`).join('')}</div>` : '';
+}
+function status() {
+  if (!UNITS.includes(unit)) return;
+  const s = signs(unit);
+  $('mine').innerHTML = s ? '<h3>الخطة معتمدة ✓</h3>' + s : '<p class="when">الخطة غير معتمدة، ولا تظهر للمديرة والسكرتاريا.</p>';
+}
+function openApprove() {
+  if (!collect().length) return say('أضيفي مهمة واحدة على الأقل');
+  $('signers').innerHTML = $('derr').textContent = '';
+  const old = appr.filter(a => a[0] === unit);
+  if (old.length) old.forEach(a => addSigner(a[1], a[2], a[3])); else addSigner();
+  $('dlg').showModal();
+}
+function addSigner(name, title, img) {
+  const f = document.createElement('fieldset');
+  f.innerHTML = `<label>الاسم<input class="n" value="${esc(name)}"></label><label>المسمى الوظيفي<input class="t" value="${esc(title)}"></label><p>وقّعي داخل المربع، أو ارفعي صورة التوقيع</p><canvas width="360" height="130"></canvas><input type="file" accept="image/*" aria-label="رفع صورة التوقيع"><button type="button" class="del">مسح التوقيع</button> <button type="button" class="del">حذف الاسم</button>`;
+  const c = f.querySelector('canvas'), x = c.getContext('2d'), [clear, remove] = f.querySelectorAll('.del');
+  const reset = () => { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); delete c.dataset.signed; };
+  const picture = src => { const i = new Image(); i.onload = () => { reset(); const k = Math.min(c.width / i.width, c.height / i.height); x.drawImage(i, (c.width - i.width * k) / 2, (c.height - i.height * k) / 2, i.width * k, i.height * k); c.dataset.signed = 1; }; i.onerror = () => say('تعذر قراءة الصورة'); i.src = src; };
+  const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.onpointerdown = e => { c.setPointerCapture(e.pointerId); x.lineWidth = 2.5; x.lineCap = 'round'; x.strokeStyle = '#111'; x.beginPath(); x.moveTo(...at(e)); };
+  c.onpointermove = e => { if (!c.hasPointerCapture(e.pointerId)) return; x.lineTo(...at(e)); x.stroke(); c.dataset.signed = 1; };
+  f.querySelector('[type=file]').onchange = e => { const file = e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => picture(r.result); r.readAsDataURL(file); };
+  clear.onclick = () => { reset(); f.querySelector('[type=file]').value = ''; };
+  remove.onclick = () => { if ($('signers').children.length > 1) f.remove(); };
+  reset(); if (img) picture(img);
+  $('signers').appendChild(f);
+}
+async function approve() {
+  const list = [...$('signers').children].map(f => {
+    const c = f.querySelector('canvas'), png = c.toDataURL();
+    return {name: f.querySelector('.n').value.trim(), title: f.querySelector('.t').value.trim(), img: !c.dataset.signed ? '' : png.length < 45000 ? png : c.toDataURL('image/jpeg', .8)};
+  });
+  if (list.some(s => !s.name || !s.title || !s.img)) return $('derr').textContent = 'أكملي الاسم والمسمى والتوقيع لكل اسم';
+  $('ok').disabled = true; $('derr').textContent = 'جارٍ الاعتماد…';
+  try {
+    clearTimeout(later); if (saving) await saving; clearTimeout(later);
+    const r = await api({action:'approve', rows: collect(), signs: list});
+    if (!r.approved) throw new Error('لم يتم الاعتماد، تأكدي من تحديث الخادم');
+    const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
+    appr = appr.filter(a => a[0] !== unit).concat(list.map(s => [unit, s.name, s.title, s.img, day]));
+    dirty = false; $('note').hidden = true; $('state').textContent = 'تم الاعتماد ✓';
+    status(); render(); $('dlg').close();
+  } catch (e) { $('derr').textContent = e.message; if (dirty) changed(); }
+  $('ok').disabled = false;
+}
 function table(u, rows) {
   return `<h2>${u}</h2><div class="scroll">` + (rows.length
     ? `<table><tr>${HEAD.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.slice(1).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`
-    : '<p>لم تُضف مهام بعد.</p>') + '</div>';
+    : `<p>${UNITS.includes(unit) ? 'لم تُضف مهام بعد.' : signs(u) ? 'لا توجد مهام في هذه الفترة.' : 'لم تُعتمد الخطة بعد.'}</p>`) + '</div>' + (rows.length ? signs(u) : '');
 }
 function addTask(r) {
   const isNew = !Array.isArray(r); if (isNew) r = [];
@@ -221,7 +293,7 @@ function collect() {
 function doPrint() { if (UNITS.includes(unit)) $('print').innerHTML = table(unit, collect()); window.print(); }
 async function logout() {
   if (dirty && token) { await save(); if (dirty) return say('لم تُحفظ آخر التعديلات، تأكدي من الإنترنت ثم أعيدي المحاولة'); }
-  clearTimeout(later); all = null; $('from').value = $('to').value = '';
+  clearTimeout(later); all = null; appr = []; $('dlg').close(); $('from').value = $('to').value = '';
   token = ''; sessionStorage.removeItem('s'); document.querySelector('#plan .bar').hidden = false; home();
 }
 window.onbeforeunload = () => dirty || undefined;
