@@ -53,9 +53,12 @@ function doPost(e) {
   try {
     var q = JSON.parse(e.postData.contents), cache = CacheService.getScriptCache();
     if (q.action === 'login') return out(login(q, cache));
+    if (q.action === 'pushFetch') return out(pushFetch_(q.endpoint));
     var unit = cache.get('t_' + q.token);
     if (!unit) return out({ error: 'انتهت الجلسة، سجلي الدخول من جديد', expired: true });
     cache.put('t_' + q.token, unit, 21600); // تتجدد الجلسة مع كل استخدام
+    if (q.action === 'pushKey') return out({ pub: vapid_().pub });
+    if (q.action === 'pushSub') return out(pushSub_(q.endpoint, unit));
     if (q.action === 'load') {
       var editor = UNITS.indexOf(unit) > -1;
       var draft = !editor ? [] : read(sheet('المسودات')).filter(function (r) { return r[0] === unit; });
@@ -161,18 +164,6 @@ function notifyApproval(unit) {
     .map(function (r) { return r[0].trim(); });
   notify(to, 'خطة معتمدة', 'أرسلت ' + unit + ' خطتها بعد اعتمادها');
 }
-function notify(to, title, text) {
-  var p = PropertiesService.getScriptProperties(), app = p.getProperty('ONESIGNAL_APP_ID'), key = p.getProperty('ONESIGNAL_KEY');
-  if (!app || !key || !to.length) return;
-  var body = { app_id: app, target_channel: 'push', include_aliases: { external_id: to },
-    headings: { en: title, ar: title }, contents: { en: text, ar: text } };
-  if (p.getProperty('SITE_URL')) body.url = p.getProperty('SITE_URL');
-  var res = UrlFetchApp.fetch('https://api.onesignal.com/notifications', { method: 'post', contentType: 'application/json',
-    headers: { Authorization: 'Key ' + key }, payload: JSON.stringify(body), muteHttpExceptions: true });
-  console.log(res.getContentText());
-}
-// شغّليها مرة من المحرر لمنح صلاحية الإرسال وتجربة الإشعار
-function testNotify() { UrlFetchApp.getRequest('https://api.onesignal.com'); notifyApproval('وحدة تجريبية'); }
 function safe(v) { v = String(v || ''); return /^[=+\-@]/.test(v) ? "'" + v : v; }
 function write(s, unit, mine, n) {
   n = n || HEAD.length;

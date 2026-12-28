@@ -104,7 +104,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
   <button type="button" class="btn light" onclick="$('dlg').close()">إلغاء</button>
 </dialog>
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbzo3xZAEvyJYpCiWePG40VuEYvzIZ31AudFIpLL54MefjnUnLKSHrTlyQnzdYLkbiJW0w/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzWkp7jK403RUCVzvWRhDigO6OdOnHYG5aUIpMfi2TOORChBZINE4HhyVDFEUM0-yjy/exec';
 const BOSS = 'مديرة مكتب إشراف الداخل';
 const SEC = 'السكرتاريا';
 const UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات'];
@@ -335,10 +335,9 @@ async function logout() {
   token = ''; sessionStorage.removeItem('s'); document.querySelector('#plan .bar').hidden = false; home();
 }
 // ===== التطبيق والإشعارات =====
-const ONESIGNAL_APP_ID = ''; // ضعي هنا App ID من OneSignal
-const BASE = location.pathname.replace(/[^/]*$/, '');
+const BASE_SW = 'sw.js?api=' + encodeURIComponent(API_URL);
 const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('OneSignalSDKWorker.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register(BASE_SW).catch(() => {});
 let prompt_ = null;
 $('install').hidden = installed;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; });
@@ -347,29 +346,29 @@ $('install').onclick = () => {
   if (prompt_) { prompt_.prompt(); prompt_ = null; }
   else alert('في الآيفون: افتحي الموقع في Safari ثم زر المشاركة ← «إضافة إلى الشاشة الرئيسية».\nفي غيره: قائمة المتصفح ← «تثبيت التطبيق».');
 };
-let push = null;
-if (ONESIGNAL_APP_ID) {
-  const s = document.createElement('script'); s.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js'; s.defer = true; document.head.appendChild(s);
-  push = new Promise(done => (window.OneSignalDeferred = window.OneSignalDeferred || []).push(async o => {
-    await o.init({appId: ONESIGNAL_APP_ID, serviceWorkerPath: (BASE + 'OneSignalSDKWorker.js').slice(1), serviceWorkerParam: {scope: BASE}});
-    done(o);
-  }));
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const painted = on => $('bell').textContent = on ? '🔔 الإشعارات مفعلة' : '🔔 تفعيل الإشعارات';
+async function subscribe() {
+  const reg = await navigator.serviceWorker.ready;
+  const {pub} = await api({action:'pushKey'});
+  const key = Uint8Array.from(atob(pub.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const opts = {userVisibleOnly: true, applicationServerKey: key};
+  let sub;
+  try { sub = await reg.pushManager.subscribe(opts); }
+  catch (e) { const old = await reg.pushManager.getSubscription(); if (!old) throw e; await old.unsubscribe(); sub = await reg.pushManager.subscribe(opts); }
+  await api({action:'pushSub', endpoint: sub.endpoint});
+  painted(true);
 }
-async function bell() {
-  const who = unit;
-  $('bell').onclick = () => alert('الإشعارات لم تُجهّز بعد: أضيفي App ID الخاص بـ OneSignal في الموقع.');
-  if (!push) return;
-  $('bell').onclick = () => say('جارٍ تجهيز الإشعارات، حاولي بعد لحظات');
-  const o = await push;
-  await o.login(who);
-  const label = () => $('bell').textContent = o.User.PushSubscription.optedIn ? '🔔 الإشعارات مفعلة' : '🔔 تفعيل الإشعارات';
-  label();
-  $('bell').onclick = async () => {
-    if (!o.Notifications.isPushSupported()) return alert('الإشعارات غير مدعومة هنا. في الآيفون حمّلي التطبيق أولاً ثم افتحيه من الشاشة الرئيسية.');
-    await o.User.PushSubscription.optIn(); label();
-    if (!o.Notifications.permission) say('لم يُسمح بالإشعارات، فعّليها من إعدادات المتصفح');
-  };
+function bell() {
+  painted(false);
+  // إن كان الإذن ممنوحاً سابقاً يُربط الجهاز بالحساب الحالي تلقائياً
+  if (canPush() && Notification.permission === 'granted') subscribe().catch(() => {});
 }
+$('bell').onclick = async () => {
+  if (!canPush()) return alert('الإشعارات غير مدعومة هنا. في الآيفون أضيفي الموقع إلى الشاشة الرئيسية وافتحيه من الأيقونة.');
+  if (await Notification.requestPermission() !== 'granted') return alert('لم يُسمح بالإشعارات، فعّليها من إعدادات الجوال أو المتصفح.');
+  try { await subscribe(); say('تم تفعيل الإشعارات'); } catch (e) { fail(e); }
+};
 // ===== الملاحظات =====
 const INBOX = 'الملاحظات الواردة من مكتب إشراف الداخل';
 function inboxLabel(n) { $('inbox').textContent = '📩 ' + INBOX + (n ? ` (${n} جديدة)` : ''); }
