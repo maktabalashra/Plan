@@ -1,6 +1,7 @@
 // الخطط التشغيلية للوحدات — ملف الخادم (Google Apps Script)
 var UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات'];
 var BOSS = 'مديرة مكتب إشراف الداخل';
+var SEC = 'السكرتاريا';
 var HEAD = ['الوحدة','المهمة','اليوم','التاريخ الميلادي','التاريخ الهجري','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف'];
 
 // شغّلي هذه الدالة مرة واحدة من داخل المحرر
@@ -14,6 +15,7 @@ function setup() {
     u.getRange(1,1,rows.length,3).setValues(rows);
     u.setRightToLeft(true).setFrozenRows(1); u.setColumnWidths(1,3,220);
   }
+  users();
   if (!ss.getSheetByName('الخطط')) {
     var p = ss.insertSheet('الخطط');
     p.getRange('A:I').setNumberFormat('@');
@@ -53,13 +55,16 @@ function doPost(e) {
     if (q.action === 'login') return out(login(q, cache));
     var unit = cache.get('t_' + q.token);
     if (!unit) return out({ error: 'انتهت الجلسة، سجلي الدخول من جديد', expired: true });
+    cache.put('t_' + q.token, unit, 21600); // تتجدد الجلسة مع كل استخدام
     if (q.action === 'load') {
-      var draft = unit === BOSS ? [] : read(sheet('المسودات')).filter(function (r) { return r[0] === unit; });
-      var rows = draft.length ? draft : read(sheet('الخطط')).filter(function (r) { return unit === BOSS || r[0] === unit; });
-      return out({ rows: rows, draft: draft.length > 0, lists: lists() });
+      var editor = UNITS.indexOf(unit) > -1;
+      var draft = !editor ? [] : read(sheet('المسودات')).filter(function (r) { return r[0] === unit; });
+      var saved = read(sheet('الخطط'));
+      var rows = draft.length ? draft : saved.filter(function (r) { return r[0] === unit; });
+      return out({ rows: rows, draft: draft.length > 0, lists: lists(), all: seeAll(unit) ? saved : null });
     }
     if (q.action === 'save' || q.action === 'draft') {
-      if (unit === BOSS) return out({ error: 'حساب المديرة للاطلاع فقط' });
+      if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
       var lock = LockService.getScriptLock(); lock.waitLock(20000);
       try {
         var mine = q.rows.map(function (r) {
@@ -78,12 +83,27 @@ function login(q, cache) {
   var email = String(q.email || '').trim().toLowerCase(), key = 'f_' + q.unit + email;
   var fails = Number(cache.get(key) || 0);
   if (fails >= 5) return { error: 'محاولات كثيرة، انتظري ١٠ دقائق' };
-  var ok = SpreadsheetApp.getActive().getSheetByName('المستخدمين').getDataRange().getDisplayValues().slice(1).some(function (r) {
+  var ok = users().getDataRange().getDisplayValues().slice(1).some(function (r) {
     return r[0].trim() === q.unit && email && r[1].trim().toLowerCase() === email && r[2] && r[2] === String(q.password);
   });
   if (!ok) { cache.put(key, String(fails + 1), 600); return { error: 'الإيميل أو كلمة المرور غير صحيحة' }; }
   var token = Utilities.getUuid(); cache.put('t_' + token, q.unit, 21600);
   return { token: token };
+}
+// ورقة المستخدمين: تضيف عمود الصلاحية وصف السكرتاريا مرة واحدة
+function users() {
+  var s = SpreadsheetApp.getActive().getSheetByName('المستخدمين');
+  if (s.getRange(1,4).getValue()) return s;
+  var names = s.getDataRange().getDisplayValues().map(function (r) { return r[0].trim(); });
+  if (names.indexOf(SEC) < 0) { s.appendRow([SEC,'','']); names.push(SEC); }
+  s.getRange(1,4).setValue('الاطلاع على كل الخطط');
+  s.getRange(2,4,s.getMaxRows() - 1,1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['نعم','لا'], true).build());
+  names.forEach(function (n, i) { if (n === BOSS || n === SEC) s.getRange(i + 1,4).setValue('نعم'); });
+  s.setColumnWidth(4,180);
+  return s;
+}
+function seeAll(unit) {
+  return users().getDataRange().getDisplayValues().slice(1).some(function (r) { return r[0].trim() === unit && String(r[3]).trim() === 'نعم'; });
 }
 function read(s) { return s.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; }); }
 function write(s, unit, mine) {

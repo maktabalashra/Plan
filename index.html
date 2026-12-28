@@ -30,7 +30,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 .task .when{margin:0 0 10px;font-size:16px}
 .del{border:0;border-radius:10px;background:#f3e9e4;color:var(--primary);font:inherit;font-weight:700;padding:12px 20px;cursor:pointer}
 #note{color:var(--primary);font-weight:700;margin-bottom:10px}
-@media print{.hsd,.topbar,.bar,#edit,#msg{display:none!important}body{padding:0!important;margin:0!important;background:#fff}#print{display:block!important}th{color:#000;background:#eee}@page{size:A4 landscape}}
+@media print{.hsd,.topbar,.bar,#edit,#others,#note,#msg{display:none!important}body{padding:0!important;margin:0!important;background:#fff}#print{display:block!important}th{color:#000;background:#eee}@page{size:A4 landscape}}
 </style>
 </head>
 <body class="home">
@@ -56,16 +56,17 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
     <button class="btn light" onclick="logout()">خروج</button>
   </div>
   <p id="note" hidden>تعرضين مسودة محفوظة لم تُعتمد بعد، اضغطي «حفظ الخطة» لاعتمادها.</p>
-  <div id="edit"></div><div id="print"></div>
+  <div id="edit"></div><div id="print"></div><div id="others"></div>
 </section>
 </div>
 <div id="msg" hidden></div>
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbx5pn-FpbZmoTPZcp24hKoQMp9f9ZCohUH_xZPjp3YO5Txv6dgRbmi9Zz_zoC9PMVEIvA/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyF5xjpa5SCgZKcHJ1wfDQWD1ll_mndDIqsl8GJZzYBdvYEKcMXn_KhS4SOPN69qm0f5A/exec';
 const BOSS = 'مديرة مكتب إشراف الداخل';
+const SEC = 'السكرتاريا';
 const UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات'];
 const HEAD = ['المهمة','اليوم','الميلادي','الهجري','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف'];
-const ICONS = ['M4 8h16l-2 12H6zM9 8V5h6v3','M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c2-8 14-8 16 0','M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1v14','M9 4h6v3H9zM9 5H6v16h12V5h-3M9 14l2 2 4-4','M8 4a3 3 0 100 6 3 3 0 000-6zM3 20c0-9 10-9 10 0M17 9a2 2 0 100 4 2 2 0 000-4zM15 20c0-6 6-6 6 0','M6 3h12v18H6zM9 8h6M9 12h6M9 16h3','M4 21V8l8-5 8 5v13zM9 21v-6h6v6'];
+const ICONS = ['M4 8h16l-2 12H6zM9 8V5h6v3','M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c2-8 14-8 16 0','M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1v14','M9 4h6v3H9zM9 5H6v16h12V5h-3M9 14l2 2 4-4','M8 4a3 3 0 100 6 3 3 0 000-6zM3 20c0-9 10-9 10 0M17 9a2 2 0 100 4 2 2 0 000-4zM15 20c0-6 6-6 6 0','M6 3h12v18H6zM9 8h6M9 12h6M9 16h3','M4 21V8l8-5 8 5v13zM9 21v-6h6v6','M4 5h16v14H4zM4 6l8 7 8-7'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s || '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 let unit = '', token = '', dirty = false, timer;
@@ -91,7 +92,7 @@ function view(v) {
 }
 function home() { view('home'); }
 const svg = (d, c) => `<svg ${c} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const ALL = UNITS.concat(BOSS);
+const ALL = UNITS.concat(BOSS, SEC);
 $('units').innerHTML = ALL.map((n, i) => `<button type="button" class="tile" data-u="${n}">${svg(ICONS[i], 'class="ico"')}<b>${n}</b></button>`).join('');
 const side = document.createElement('aside');
 side.className = 'hsd';
@@ -119,7 +120,7 @@ $('login').onsubmit = async e => {
   $('go').disabled = false;
 };
 async function open_() {
-  const res = await api({action:'load'}), rows = res.rows, boss = unit === BOSS;
+  const res = await api({action:'load'}), rows = res.rows, boss = !UNITS.includes(unit);
   if (res.lists && res.lists.places.length) lists.places = res.lists.places;
   $('note').hidden = !res.draft;
   view('plan'); dirty = false;
@@ -127,8 +128,13 @@ async function open_() {
   $('save').hidden = $('draft').hidden = $('add').hidden = $('edit').hidden = boss;
   $('print').className = boss ? 'show' : '';
   $('edit').innerHTML = '';
-  if (boss) $('print').innerHTML = UNITS.map(u => table(u, rows.filter(r => r[0] === u))).join('');
-  else rows.forEach(addTask);
+  const tables = (units, data) => units.map(u => table(u, data.filter(r => r[0] === u))).join('');
+  $('others').innerHTML = '';
+  if (boss) $('print').innerHTML = res.all ? tables(UNITS, res.all) : '<p>لا توجد صلاحية اطلاع لهذا الحساب.</p>';
+  else {
+    rows.forEach(addTask);
+    if (res.all) $('others').innerHTML = tables(UNITS.filter(u => u !== unit), res.all);
+  }
 }
 function table(u, rows) {
   return `<h2>${u}</h2><div class="scroll">` + (rows.length
@@ -173,13 +179,19 @@ async function save(draft) {
   try { await api({action: draft ? 'draft' : 'save', rows}); dirty = false; $('note').hidden = !draft; say(draft ? 'حُفظت المسودة' : 'حُفظت الخطة'); } catch (e) { dirty = true; fail(e); }
   $('save').disabled = $('draft').disabled = false;
 }
-function doPrint() { if (unit !== BOSS) $('print').innerHTML = table(unit, collect()); window.print(); }
+function doPrint() { if (UNITS.includes(unit)) $('print').innerHTML = table(unit, collect()); window.print(); }
 function logout() {
   if (dirty) { dirty = false; say('لديك تعديلات غير محفوظة، اضغطي خروج مرة أخرى للخروج بدون حفظ'); return; }
-  token = ''; sessionStorage.removeItem('s'); home();
+  token = ''; sessionStorage.removeItem('s'); document.querySelector('#plan .bar').hidden = false; home();
 }
 window.onbeforeunload = () => dirty || undefined;
-try { const s = JSON.parse(sessionStorage.getItem('s')); if (s) { unit = s.unit; token = s.token; open_().catch(fail); } } catch (e) {}
+try { const s = JSON.parse(sessionStorage.getItem('s')); if (s) {
+  unit = s.unit; token = s.token;
+  // تبقى في نفس الصفحة أثناء التحميل
+  view('plan'); $('pt').textContent = 'جارٍ التحميل…'; document.querySelector('#plan .bar').hidden = true;
+  open_().then(() => document.querySelector('#plan .bar').hidden = false)
+    .catch(e => { fail(e); if (token) $('pt').textContent = 'تعذر التحميل، حدّثي الصفحة'; });
+} } catch (e) {}
 </script>
 <script src="calendar.js"></script>
 </body>
