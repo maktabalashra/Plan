@@ -19,6 +19,13 @@ table{width:100%;border-collapse:collapse;background:#fff;font-size:13px}
 th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:var(--primary);color:#fff}
 #msg{position:fixed;bottom:16px;right:16px;left:16px;max-width:420px;margin:auto;background:var(--text);color:#fff;padding:12px;border-radius:10px;text-align:center;z-index:50}
 #print{display:none}#print.show{display:block}
+.wrap:has(#plan:not([hidden])){max-width:1300px}
+table.plan{min-width:760px;table-layout:fixed}
+.plan th,.plan td{padding:4px}
+.plan textarea,.plan input{width:100%;min-height:0;margin:0;padding:6px;font-size:13px;border:1px solid transparent;border-radius:6px;background:transparent;resize:vertical}
+.plan textarea:focus,.plan input:focus{border-color:var(--primary);background:#fff}
+.plan .when{font-size:11px;margin:2px 0;line-height:1.6}
+.del{border:0;background:none;color:var(--primary);font:inherit;font-size:16px;cursor:pointer}
 @media print{.hsd,.topbar,.bar,#edit,#msg{display:none!important}body{padding:0!important;margin:0!important;background:#fff}#print{display:block!important}th{color:#000;background:#eee}@page{size:A4 landscape}}
 </style>
 </head>
@@ -119,17 +126,18 @@ function table(u, rows) {
 function addTask(r) {
   const isNew = !Array.isArray(r); if (isNew) r = [];
   const iso = (String(r[3]).match(/\d{4}-\d\d-\d\d/) || [''])[0];
-  const c = document.createElement('div'); c.className = 'card';
-  const f = (i, label, type) => `<div><label>${label}<input data-i="${i}" type="${type || 'text'}" value="${esc(type ? iso : r[i])}"></label></div>`;
-  c.innerHTML = `<div class="fields">${f(1,'المهمة')}${f(3,'التاريخ (ميلادي)','date')}${f(5,'المكلف بالمهمة')}${f(6,'مكان الإقامة')}${f(7,'عدد الساعات')}${f(8,'المستهدف')}</div><p class="when"></p><button class="btn light">حذف المهمة</button>`;
-  const show = () => { const d = dates(c.querySelector('[type=date]').value); c.querySelector('.when').textContent = d[0] ? `${d[0]} — ${d[2]} — ${d[1]}` : ''; };
+  if (!$('rows')) $('edit').innerHTML = `<div class="scroll"><table class="plan"><thead><tr><th style="width:23%">المهمة</th><th style="width:19%">التاريخ</th><th>المكلف بالمهمة</th><th>مكان الإقامة</th><th style="width:10%">الساعات</th><th>المستهدف</th><th style="width:44px"></th></tr></thead><tbody id="rows"></tbody></table></div>`;
+  const c = document.createElement('tr');
+  const f = (i, label) => `<td><textarea rows="2" data-i="${i}" aria-label="${label}">${esc(r[i])}</textarea></td>`;
+  c.innerHTML = f(1,'المهمة') + `<td><input type="date" data-i="3" aria-label="التاريخ" value="${iso}"><div class="when"></div></td>` + f(5,'المكلف بالمهمة') + f(6,'مكان الإقامة') + f(7,'عدد الساعات') + f(8,'المستهدف') + '<td><button type="button" class="del" aria-label="حذف المهمة">×</button></td>';
+  const show = () => { const d = dates(c.querySelector('[type=date]').value); c.querySelector('.when').innerHTML = d[0] ? `${d[0]}<br>${d[2]}<br>${d[1]}` : ''; };
   c.oninput = () => { dirty = true; show(); };
-  c.querySelector('button').onclick = e => { const b = e.target; if (b.dataset.sure) { c.remove(); dirty = true; } else { b.dataset.sure = 1; b.textContent = 'اضغطي مرة أخرى للتأكيد'; } };
-  show(); $('edit').appendChild(c);
-  if (isNew) { dirty = true; c.querySelector('input').focus(); }
+  c.querySelector('.del').onclick = e => { const b = e.target; if (b.dataset.sure) { c.remove(); dirty = true; } else { b.dataset.sure = 1; b.textContent = 'تأكيد'; } };
+  show(); $('rows').appendChild(c);
+  if (isNew) { dirty = true; c.querySelector('textarea').focus(); }
 }
 function collect() {
-  return [...$('edit').children].map(c => {
+  return [...document.querySelectorAll('#rows tr')].map(c => {
     const v = i => c.querySelector(`[data-i="${i}"]`).value.trim(), iso = v(3), d = dates(iso);
     // الميلادي يُحفظ بصيغة 2027-01-17 ليبقى قابلاً للتعديل
     return [unit, v(1), d[0], iso, d[2], v(5), v(6), v(7), v(8)];
