@@ -4,45 +4,32 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>الخطط التشغيلية للوحدات</title>
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Amiri:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>h1,h2,h3{font-family:'Amiri',serif}</style>
+<link rel="stylesheet" href="sidebar.css">
+<link rel="stylesheet" href="calendar.css">
 <style>
-:root{--p:#7a1f2b;--pd:#5c1620;--gold:#c9a24b;--bg:#faf6f1;--text:#2b2024;--muted:#7b6d70;--line:#eadfd8;--tint:#f6ecec}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Tajawal,Tahoma,sans-serif;background:var(--bg);color:var(--text)}
-header{background:linear-gradient(135deg,var(--p),var(--pd));color:#fff;padding:18px;text-align:center;border-bottom:4px solid var(--gold)}
-header img{height:84px;background:#fff;border-radius:16px;padding:6px 10px}
-h1,h2{font-family:Amiri,serif}h1{font-size:22px}h2{color:var(--p);margin-bottom:10px}
-main{max-width:980px;margin:auto;padding:18px 14px 50px}
-.vision{text-align:center;color:var(--muted);margin-bottom:16px}.vision b{display:block;color:var(--p);font-size:18px}
-.narrow{max-width:560px;margin:auto}
-.list,.card{background:#fff;border:1px solid var(--line);border-radius:12px}
-.card{padding:16px;margin-bottom:12px}
-.tile{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 14px;background:none;border:0;border-bottom:1px solid var(--line);font:600 16px Tajawal,sans-serif;color:var(--text);cursor:pointer;text-align:right}
-.tile:last-child{border:0}.tile:hover{background:#fcf8f8}.tile::after{content:'‹';margin-right:auto;color:var(--p);font-size:22px}
-.ico{width:36px;height:36px;padding:7px;border-radius:9px;background:var(--tint);fill:none;stroke:var(--p);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-label{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
-input{width:100%;padding:11px;border:1.5px solid var(--line);border-radius:10px;font:inherit;margin-bottom:10px}
-input:focus,button:focus-visible{outline:2px solid var(--p)}
-.btn{border:0;border-radius:10px;padding:11px 18px;font:700 14px Tajawal,sans-serif;background:var(--p);color:#fff;cursor:pointer}
-.btn.light{background:var(--tint);color:var(--p)}.btn:disabled{opacity:.6}
+[hidden]{display:none!important}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 10px}
-.when{color:var(--p);font-weight:700;margin-bottom:8px;min-height:1em}
+.when{color:var(--primary);font-weight:700;margin:8px 0;min-height:1em}
 .scroll{overflow-x:auto;margin-bottom:18px}
 table{width:100%;border-collapse:collapse;background:#fff;font-size:13px}
-th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:var(--p);color:#fff}
-#msg{position:fixed;bottom:16px;right:16px;left:16px;max-width:420px;margin:auto;background:var(--text);color:#fff;padding:12px;border-radius:10px;text-align:center}
-[hidden]{display:none!important}
+th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:var(--primary);color:#fff}
+#msg{position:fixed;bottom:16px;right:16px;left:16px;max-width:420px;margin:auto;background:var(--text);color:#fff;padding:12px;border-radius:10px;text-align:center;z-index:50}
 #print{display:none}#print.show{display:block}
-@media print{header,.bar,#edit,.vision,#msg{display:none!important}#print{display:block!important}body{background:#fff}th{color:#000;background:#eee}@page{size:A4 landscape}}
+@media print{.hsd,.topbar,.bar,#edit,#msg{display:none!important}body{padding:0!important;margin:0!important;background:#fff}#print{display:block!important}th{color:#000;background:#eee}@page{size:A4 landscape}}
 </style>
 </head>
-<body>
-<header><img src="furqan-logo.png" alt="شعار جمعية فرقان"><h1>الخطط التشغيلية للوحدات</h1><p>مكتب إشراف الداخل — جمعية فرقان لتحفيظ القرآن الكريم</p></header>
-<main>
+<body class="home">
+<div class="topbar"><img class="logo" src="furqan-logo.png" alt="شعار جمعية فرقان"><h1>الخطط التشغيلية للوحدات</h1><p>جمعية فرقان لتحفيظ القرآن الكريم</p></div>
+<div class="wrap">
 <div class="vision">رؤيتنا<b>إتقان القرآن الكريم وتعظيم أثره</b><span id="today"></span></div>
-<div id="home" class="narrow list"></div>
-<form id="login" class="narrow card" hidden>
+<div id="cal"></div>
+<h2 class="grp-t">وحدات الإشراف</h2>
+<div class="grid" id="units"></div>
+<form id="login" class="card" style="max-width:420px;margin:30px auto" hidden>
   <h2 id="lt"></h2>
   <label for="em">الإيميل</label><input id="em" type="email" required autocomplete="username">
   <label for="pw">كلمة المرور</label><input id="pw" type="password" required autocomplete="current-password">
@@ -58,7 +45,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
   </div>
   <div id="edit"></div><div id="print"></div>
 </section>
-</main>
+</div>
 <div id="msg" hidden></div>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbyF5xjpa5SCgZKcHJ1wfDQWD1ll_mndDIqsl8GJZzYBdvYEKcMXn_KhS4SOPN69qm0f5A/exec';
@@ -79,10 +66,28 @@ function dates(iso) {
 const now = dates(new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10));
 $('today').textContent = now[0] + '، ' + now[2] + ' — ' + now[1];
 function say(t) { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(timer); timer = setTimeout(() => $('msg').hidden = true, 3500); }
-function view(v) { ['home','login','plan'].forEach(i => $(i).hidden = i !== v); }
+const HOME = [...document.querySelectorAll('.wrap>.vision, #cal, .wrap>.grp-t, #units')];
+function view(v) {
+  HOME.forEach(e => e.hidden = v !== 'home');
+  ['login','plan'].forEach(i => $(i).hidden = i !== v);
+  document.body.classList.toggle('home', v === 'home');
+}
 function home() { view('home'); }
-$('home').innerHTML = UNITS.concat(BOSS).map((n, i) => `<button class="tile" data-u="${n}"><svg class="ico" viewBox="0 0 24 24"><path d="${ICONS[i]}"/></svg>${n}</button>`).join('');
-$('home').onclick = e => { const b = e.target.closest('button'); if (!b) return; unit = b.dataset.u; $('lt').textContent = 'دخول ' + unit; $('login').reset(); view('login'); };
+const svg = (d, c) => `<svg ${c} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const ALL = UNITS.concat(BOSS);
+$('units').innerHTML = ALL.map((n, i) => `<button type="button" class="tile" data-u="${n}">${svg(ICONS[i], 'class="ico"')}<b>${n}</b></button>`).join('');
+const side = document.createElement('aside');
+side.className = 'hsd';
+side.innerHTML = '<img class="logo" src="furqan-logo.png" alt="شعار جمعية فرقان"><nav><a href="#" data-home>' + svg('M3 11l9-8 9 8v10h-6v-6H9v6H3z', '') + 'الرئيسية</a>' + ALL.map((n, i) => `<a href="#" data-u="${n}">${svg(ICONS[i], '')}${n}</a>`).join('') + '</nav>';
+document.body.prepend(side);
+document.body.classList.add('hsd-on');
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-u],[data-home]'); if (!el) return;
+  e.preventDefault();
+  if (token) return say('اضغطي «خروج» أولاً');
+  if (!el.dataset.u) return home();
+  unit = el.dataset.u; $('lt').textContent = 'دخول ' + unit; $('login').reset(); view('login');
+});
 async function api(data) {
   const r = await (await fetch(API_URL, {method:'POST', body:JSON.stringify(Object.assign({token}, data))})).json();
   if (r.expired) { dirty = false; logout(); }
@@ -143,5 +148,6 @@ function logout() {
 window.onbeforeunload = () => dirty || undefined;
 try { const s = JSON.parse(sessionStorage.getItem('s')); if (s) { unit = s.unit; token = s.token; open_().catch(fail); } } catch (e) {}
 </script>
+<script src="calendar.js"></script>
 </body>
 </html>
