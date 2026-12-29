@@ -76,7 +76,6 @@ td{white-space:pre-line}
 .brow{display:grid;grid-template-columns:minmax(0,130px) 1fr 44px;gap:8px;align-items:center;margin:8px 0;font-size:13px}
 .track{display:flex;height:18px;border-radius:9px;background:#e6dcd6;overflow:hidden}
 #sb h3{font-size:28px;margin:20px 0 8px;color:var(--primary)}
-#busy{position:fixed;inset:0;margin:auto;width:max-content;height:max-content;max-width:90vw;border:0;border-radius:16px;padding:20px 34px;background:#1f7a4d;color:#fff;font-weight:700;font-size:18px;box-shadow:0 8px 30px rgba(0,0,0,.25);pointer-events:none;z-index:60}
 #mdlg,.mrow{display:grid;gap:8px}#mdlg:not([open]){display:none}#mdlg{width:min(520px,94vw);border:0;border-radius:16px;padding:18px;margin:auto}
 .sigs{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px;break-inside:avoid}
 .sig{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:#fff;color:var(--text);text-align:center}
@@ -88,7 +87,7 @@ td{white-space:pre-line}
 #ndlg{width:min(520px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;margin:auto}
 #ndlg select,#ndlg textarea{width:100%;margin:4px 0 10px;font:inherit}
 .nt{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;white-space:pre-wrap}
-@media print{#ndlg,#bell,#inst,#ap,#dlg,.hsd,.topbar,.bar,#edit,#filter,#others,#note,#msg{display:none!important}body{padding:0!important;margin:0!important;background:#fff}#print{display:block!important}th{color:#000;background:#eee}@page{size:A4 landscape}}
+@media print{#ndlg,#bell,#ap,#dlg,.hsd,.topbar,.bar,#edit,#filter,#others,#note,#msg{display:none!important}body{padding:0!important;margin:0!important;background:#fff}#print{display:block!important}th{color:#000;background:#eee}@page{size:A4 landscape}}
 </style>
 </head>
 <body class="home">
@@ -96,7 +95,6 @@ td{white-space:pre-line}
 <div class="wrap">
 <div class="vision">رؤيتنا<b>إتقان القرآن الكريم وتعظيم أثره</b><span id="today"></span></div>
 <div id="cal"></div>
-<div class="bar" id="inst"><button type="button" class="btn" id="install">⬇ تحميل التطبيق</button></div>
 <h2 class="grp-t">وحدات الإشراف</h2>
 <div class="grid" id="units"></div>
 <form id="login" class="card" style="max-width:420px;margin:30px auto" hidden>
@@ -140,7 +138,6 @@ td{white-space:pre-line}
 </section>
 </div>
 <div id="msg" hidden></div>
-<div id="busy" popover="manual" role="status"></div>
 <dialog id="mdlg">
   <h2>أعضاء الوحدة</h2>
   <div id="mlist"></div>
@@ -198,21 +195,12 @@ function dates(iso) {
 const now = dates(new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10));
 $('today').textContent = now[0] + '، ' + now[2] + ' — ' + now[1];
 function say(t) { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(timer); timer = setTimeout(() => $('msg').hidden = true, 3500); }
-let busyT, members = [];
-function busy(t, ms) {
-  const b = $('busy'); clearTimeout(busyT);
-  if (!b.showPopover) return say(t);
-  if (b.matches(':popover-open')) b.hidePopover();
-  if (!t) return;
-  b.textContent = t; b.showPopover();
-  if (ms) busyT = setTimeout(() => b.hidePopover(), ms);
-}
+let members = [];
 const HOME = [...document.querySelectorAll('.wrap>.vision, #cal, .wrap>.grp-t, #units')];
 function view(v) {
   HOME.forEach(e => e.hidden = v !== 'home');
   ['login','plan','statsp'].forEach(i => $(i).hidden = i !== v);
   document.body.classList.toggle('home', v === 'home');
-  $('inst').hidden = v === 'login' || v === 'statsp';
   document.querySelectorAll('.hsd [data-u]').forEach(a => a.hidden = !!token);
   document.querySelectorAll('#units [data-u]').forEach(a => a.hidden = !!token && a.dataset.u !== unit);
   const mine = document.querySelector('.hsd [data-plan]');
@@ -313,23 +301,22 @@ $('mode').onchange = $('from').onchange = $('to').onchange = render;
 $('clear').onclick = () => { $('from').value = $('to').value = ''; render(); };
 // الحفظ التلقائي: ينتظر توقف الكتابة قليلاً
 function changed(wait) {
-  dirty = true; changes++; $('state').textContent = 'جارٍ الحفظ…';
+  dirty = true; changes++;
   clearTimeout(later); later = setTimeout(save, wait === undefined ? 1500 : wait);
 }
 function save() {
   clearTimeout(later);
   if (saving) return saving.then(() => dirty && token ? save() : undefined);
   const n = changes, rows = collect();
-  busy('جارٍ الحفظ…');
   saving = api({action:'save', rows}).then(res => {
     if (!res.approved) appr = appr.filter(a => a[0] !== unit);
     keep({rows, draft: false, appr});
     status();
     $('note').hidden = true;
-    if (n === changes) { dirty = false; $('state').textContent = 'تم الحفظ ✓'; busy('تم الحفظ ✓', 1500); }
+    if (n === changes) { dirty = false; $('state').textContent = ''; }
     render();
   }).catch(e => {
-    busy(); fail(e); $('state').textContent = 'لم يُحفظ، ستُعاد المحاولة';
+    fail(e); $('state').textContent = 'لم يُحفظ، ستُعاد المحاولة';
     if (token) { clearTimeout(later); later = setTimeout(save, 8000); }
   }).finally(() => saving = null);
   return saving;
@@ -410,15 +397,15 @@ async function approve() {
     return {name: f.querySelector('.n').value.trim(), title: f.querySelector('.t').value.trim(), size: f.querySelector('.s').value, img: !signed ? '' : png.length < 45000 ? png : c.toDataURL('image/jpeg', .7)};
   });
   if (list.some(s => !s.name || !s.title || !s.img)) return $('derr').textContent = 'أكملي الاسم والمسمى والتوقيع لكل اسم';
-  $('ok').disabled = true; $('derr').textContent = 'جارٍ الاعتماد…';
+  $('ok').disabled = true; $('derr').textContent = '';
   try {
     clearTimeout(later); if (saving) await saving; clearTimeout(later);
     const r = await api({action:'approve', rows: collect(), signs: list});
     if (!r.approved) throw new Error('لم يتم الاعتماد، تأكدي من تحديث الخادم');
     const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
     appr = appr.filter(a => a[0] !== unit).concat(list.map(s => [unit, s.name, s.title, s.img, day, s.size]));
-    dirty = false; $('note').hidden = true; $('state').textContent = 'تم الاعتماد ✓';
-    if (r.members) members = r.members; keep({rows: collect(), draft: false, appr, members}); busy('تم الاعتماد ✓', 1800);
+    dirty = false; $('note').hidden = true; $('state').textContent = '';
+    if (r.members) members = r.members; keep({rows: collect(), draft: false, appr, members});
     status(); render(); $('dlg').close();
   } catch (e) { $('derr').textContent = e.message; if (dirty) changed(); }
   $('ok').disabled = false;
@@ -505,14 +492,14 @@ function openMembers() {
 async function saveMembers() {
   const list = [...$('mlist').children].map(d => ({name: d.querySelector('.mn').value.trim(), title: d.querySelector('.mt').value.trim()})).filter(m => m.name || m.title);
   if (list.some(m => !m.name || !m.title)) return $('merr').textContent = 'أكملي الاسم والمسمى لكل عضوة';
-  $('msave').disabled = true; busy('جارٍ الحفظ…');
+  $('msave').disabled = true;
   try {
     const r = await api({action:'members', members: list});
     if (!r.members) throw new Error('لم يتم الحفظ، تأكدي من تحديث الخادم');
-    members = r.members; keep({members}); $('mdlg').close(); busy('تم الحفظ ✓', 1500);
+    members = r.members; keep({members}); $('mdlg').close();
     // تحديث القوائم المنسدلة في المهام
     const rows = collect(); if (rows.length) { $('edit').innerHTML = ''; rows.forEach(addTask); }
-  } catch (e) { busy(); $('merr').textContent = e.message; }
+  } catch (e) { $('merr').textContent = e.message; }
   $('msave').disabled = false;
 }
 const num = n => n.toLocaleString('ar-SA-u-nu-arab', {useGrouping: false});
@@ -541,7 +528,7 @@ function openPw() { $('pform').reset(); $('perr').textContent = ''; $('pdlg').sh
 $('pform').onsubmit = async e => {
   e.preventDefault();
   if ($('pnew').value !== $('pnew2').value) return $('perr').textContent = 'كلمتا المرور غير متطابقتين';
-  $('psave').disabled = true; $('perr').textContent = 'جارٍ الحفظ…';
+  $('psave').disabled = true; $('perr').textContent = '';
   try {
     const r = await api({action:'changePw', email:$('pem').value, old:$('pold').value, password:$('pnew').value});
     if (!r.changed) throw new Error('لم تتغير، تأكدي من تحديث الخادم');
@@ -551,23 +538,13 @@ $('pform').onsubmit = async e => {
 };
 async function logout() {
   if (dirty && token) { await save(); if (dirty) return say('لم تُحفظ آخر التعديلات، تأكدي من الإنترنت ثم أعيدي المحاولة'); }
-  clearTimeout(later); all = null; appr = []; $('dlg').close(); $('ndlg').close(); $('pdlg').close(); $('mdlg').close(); busy(); members = []; $('from').value = $('to').value = '';
+  clearTimeout(later); all = null; appr = []; $('dlg').close(); $('ndlg').close(); $('pdlg').close(); $('mdlg').close(); members = []; $('from').value = $('to').value = '';
   // إبطال الجلسة في الخادم
   if (token) fetch(API_URL, {method:'POST', keepalive:true, body:JSON.stringify({action:'logout', token})}).catch(() => {});
   token = ''; snap = null; lock(false); localStorage.removeItem('s'); localStorage.removeItem('d'); document.querySelector('#plan .bar').hidden = false; home();
 }
 // ===== التطبيق والإشعارات =====
 const BASE_SW = 'sw.js?api=' + encodeURIComponent(API_URL);
-const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-if ('serviceWorker' in navigator) navigator.serviceWorker.register(BASE_SW).catch(() => {});
-let prompt_ = null;
-$('install').hidden = installed;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; });
-addEventListener('appinstalled', () => $('install').hidden = true);
-$('install').onclick = () => {
-  if (prompt_) { prompt_.prompt(); prompt_ = null; }
-  else alert('في الآيفون: افتحي الموقع في Safari ثم زر المشاركة ← «إضافة إلى الشاشة الرئيسية».\nفي غيره: قائمة المتصفح ← «تثبيت التطبيق».');
-};
 const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const BELL = 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4';
 const painted = on => $('bell').innerHTML = svg(BELL, 'class="bi"') + (on ? 'الإشعارات مفعلة' : 'تفعيل الإشعارات');
@@ -610,12 +587,12 @@ async function inbox() {
     $('nb').innerHTML = r.notes.map(n => `<div class="nt"><b>${esc(dates(n.date)[2])} — ${esc(n.from)}</b><br>${esc(n.text)}<br>${n.seen ? seenTag(n.seen) : `<button type="button" class="del" data-ack="${n.id}">✓ تم الاطلاع</button>`}</div>`).join('') || '<p>لا توجد ملاحظات.</p>';
     inboxLabel(r.notes.filter(n => !n.seen).length);
     $('nb').querySelectorAll('[data-ack]').forEach(btn => btn.onclick = async () => {
-      btn.disabled = true; busy('جارٍ الحفظ…');
+      btn.disabled = true;
       try {
         const a = await api({action:'ack', id: Number(btn.dataset.ack)});
         if (!a.seen) throw new Error('تأكدي من تحديث الخادم');
-        btn.outerHTML = seenTag(a.seen); inboxLabel(Math.max(0, unreadN - 1)); busy('تم الحفظ ✓', 1500);
-      } catch (e) { busy(); btn.disabled = false; alert(e.message); }
+        btn.outerHTML = seenTag(a.seen); inboxLabel(Math.max(0, unreadN - 1));
+      } catch (e) { btn.disabled = false; alert(e.message); }
     });
   } catch (e) { $('nb').textContent = e.message; }
 }
@@ -648,7 +625,7 @@ async function restore() {
   if (c && c.token === token && c.res) {
     // عرض فوري، والتعديل يُفتح بعد وصول أحدث نسخة حتى لا يُكتب فوقها
     snap = c.res;
-    await open_(snap, true); lock(true); $('state').textContent = 'جارٍ التحديث…';
+    await open_(snap, true); lock(true);
   } else { view('plan'); $('pt').textContent = 'جارٍ التحميل…'; bar.hidden = true; }
   const t = token;
   try {
