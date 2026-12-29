@@ -271,7 +271,7 @@ async function open_(data, cached) {
   all = res.all; $('state').textContent = ''; $('others').innerHTML = '';
   $('filter').hidden = !all;
   if (boss) $('print').innerHTML = '<p>لا توجد صلاحية اطلاع لهذا الحساب.</p>';
-  else rows.forEach(addTask);
+  else { rows.forEach(addTask); order(); }
   dirty = false;
   status();
   render();
@@ -426,6 +426,7 @@ function trim(c) {
   return o;
 }
 function table(u, rows) {
+  rows = [...rows].sort((a, b) => byDate(isoOf(a), isoOf(b)));
   return `<h2>${u}</h2><div class="scroll">` + (rows.length
     ? `<table><tr>${HEAD.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.slice(1, 9).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`
     : `<p>${UNITS.includes(unit) ? 'لم تُضف مهام بعد.' : signs(u) ? 'لا توجد مهام في هذه الفترة.' : 'لم تُعتمد الخطة بعد.'}</p>`) + '</div>' + (rows.length ? signs(u) : '');
@@ -466,9 +467,29 @@ function addTask(r) {
   c.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { st.value = st.value === b.dataset.s ? '' : b.dataset.s; paint(); changed(0); });
   paint();
   c.oninput = () => { show(); changed(); };
+  // الترتيب بعد الخروج من خانة التاريخ، لا أثناء كتابتها
+  c.querySelector('[type=date]').addEventListener('blur', () => setTimeout(() => { if (c.isConnected && order()) changed(); }));
   c.querySelector('.del').onclick = e => { const b = e.target; if (b.dataset.sure) { c.remove(); changed(0); } else { b.dataset.sure = 1; b.textContent = 'تأكيد الحذف'; } };
   show(); $('rows').appendChild(c);
   if (isNew) c.querySelector('input').focus();
+}
+// ترتيب المهام حسب التاريخ (الأقدم أولاً، وغير المؤرخة في الآخر)
+const byDate = (a, b) => (a || '9999').localeCompare(b || '9999');
+function order() {
+  const box = $('rows'); if (!box) return false;
+  const key = c => c.querySelector('[type=date]').value;
+  const now = [...box.children], sorted = [...now].sort((a, b) => byDate(key(a), key(b)));
+  if (sorted.every((c, i) => c === now[i])) return false;
+  // البطاقة التي تكتبين فيها لا تُنقل، بل يُنقل غيرها حولها حتى لا ينقطع التركيز
+  const active = document.activeElement && document.activeElement.closest('#rows .task');
+  const top = active && active.getBoundingClientRect().top;
+  if (active) {
+    const i = sorted.indexOf(active);
+    sorted.slice(0, i).forEach(c => box.insertBefore(c, active));
+    sorted.slice(i + 1).forEach(c => box.appendChild(c));
+    scrollBy(0, active.getBoundingClientRect().top - top);
+  } else sorted.forEach(c => box.appendChild(c));
+  return true;
 }
 function collect() {
   return [...document.querySelectorAll('#rows .task')].filter(c => [...c.querySelectorAll('input,select,textarea')].some(x => x.value.trim())).map(c => {
