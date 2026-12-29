@@ -71,6 +71,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
     <button class="btn light" id="add" onclick="addTask()">إضافة مهمة</button>
     <button class="btn light" id="pdf" onclick="doPdf()">تحميل PDF</button>
     <button class="btn light" onclick="logout()">خروج</button>
+    <button type="button" class="btn light" onclick="openPw()">تغيير كلمة المرور</button>
     <button class="btn" id="ap" onclick="openApprove()">✔ اعتماد الخطة</button>
     <button class="btn light" id="inbox" onclick="inbox()" hidden></button>
     <button class="btn light" id="send" onclick="compose()" hidden>✍ إرسال ملاحظة لوحدة</button>
@@ -80,6 +81,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
   <p id="note" hidden>هذه مسودة سابقة، وستُعتمد عند أول تعديل.</p>
   <div id="mine"></div>
   <div id="edit"></div>
+  <div class="bar"><button type="button" class="btn light" id="add2" onclick="addTask()">+ إضافة مهمة</button></div>
   <div id="filter" hidden>
     <label>الترتيب<select id="mode"><option value="near">الأقرب موعداً (كل الوحدات)</option><option value="unit">حسب الوحدة</option></select></label>
     <label>من تاريخ<input type="date" id="from"></label>
@@ -96,6 +98,17 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
   <button type="button" class="btn" id="nsend" onclick="sendNote()">إرسال</button>
   <button type="button" class="btn light" onclick="$('ndlg').close()">إغلاق</button>
 </dialog>
+<dialog id="pdlg" style="width:min(420px,94vw);border:0;border-radius:16px;padding:18px;margin:auto">
+  <form id="pform">
+    <h2>تغيير كلمة المرور</h2>
+    <label>الإيميل<input id="pem" type="email" required autocomplete="username"></label>
+    <label>كلمة المرور الحالية<input id="pold" type="password" required autocomplete="current-password"></label>
+    <label>كلمة المرور الجديدة<input id="pnew" type="password" required minlength="6" autocomplete="new-password"></label>
+    <label>تأكيد كلمة المرور الجديدة<input id="pnew2" type="password" required autocomplete="new-password"></label>
+    <p id="perr" role="alert"></p>
+    <button class="btn" id="psave">حفظ</button> <button type="button" class="btn light" onclick="$('pdlg').close()">إلغاء</button>
+  </form>
+</dialog>
 <dialog id="dlg">
   <h2>اعتماد الخطة</h2>
   <div id="signers"></div>
@@ -105,7 +118,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
   <button type="button" class="btn light" onclick="$('dlg').close()">إلغاء</button>
 </dialog>
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbxQMmB7Yl0xOFONfJTtILuVb0A1Fl3Pk9XfUtQVGN6NNHXxrNt4p1ShzwBpqPfIw_St2g/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxcXkPSrPIqVCVl22v8jlAEZtxE6BqjgFjED9jen9Ya6QbVuIjVFnPitz3vDb3CrgMVsw/exec';
 const BOSS = 'مديرة مكتب إشراف الداخل';
 const SEC = 'السكرتاريا';
 const UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات'];
@@ -128,11 +141,16 @@ function dates(iso) {
 const now = dates(new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10));
 $('today').textContent = now[0] + '، ' + now[2] + ' — ' + now[1];
 function say(t) { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(timer); timer = setTimeout(() => $('msg').hidden = true, 3500); }
-const HOME = [...document.querySelectorAll('.wrap>.vision, #cal, #inst, .wrap>.grp-t, #units')];
+const HOME = [...document.querySelectorAll('.wrap>.vision, #cal, .wrap>.grp-t, #units')];
 function view(v) {
   HOME.forEach(e => e.hidden = v !== 'home');
   ['login','plan'].forEach(i => $(i).hidden = i !== v);
   document.body.classList.toggle('home', v === 'home');
+  $('inst').hidden = v === 'login';
+  document.querySelectorAll('.hsd [data-u]').forEach(a => a.hidden = !!token);
+  document.querySelectorAll('#units [data-u]').forEach(a => a.hidden = !!token && a.dataset.u !== unit);
+  const mine = document.querySelector('.hsd [data-plan]');
+  mine.hidden = !token; mine.toggleAttribute('aria-current', v === 'plan');
 }
 function home() { view('home'); }
 const svg = (d, c) => `<svg ${c} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -140,14 +158,14 @@ const ALL = UNITS.concat(BOSS, SEC);
 $('units').innerHTML = ALL.map((n, i) => `<button type="button" class="tile" data-u="${n}">${svg(ICONS[i], 'class="ico"')}<b>${n}</b></button>`).join('');
 const side = document.createElement('aside');
 side.className = 'hsd';
-side.innerHTML = '<img class="logo" src="furqan-logo.png" alt="شعار جمعية فرقان"><nav><a href="#" data-home>' + svg('M3 11l9-8 9 8v10h-6v-6H9v6H3z', '') + 'الرئيسية</a>' + ALL.map((n, i) => `<a href="#" data-u="${n}">${svg(ICONS[i], '')}${n}</a>`).join('') + '</nav>';
+side.innerHTML = '<img class="logo" src="furqan-logo.png" alt="شعار جمعية فرقان"><nav><a href="#" data-home>' + svg('M3 11l9-8 9 8v10h-6v-6H9v6H3z', '') + 'الرئيسية</a><a href="#" data-plan hidden>' + svg(ICONS[3], '') + 'الخطط التشغيلية</a>' + ALL.map((n, i) => `<a href="#" data-u="${n}">${svg(ICONS[i], '')}${n}</a>`).join('') + '</nav>';
 document.body.prepend(side);
 document.body.classList.add('hsd-on');
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-u],[data-home]'); if (!el) return;
+  const el = e.target.closest('[data-u],[data-home],[data-plan]'); if (!el) return;
   e.preventDefault();
-  if (token) return say('اضغطي «خروج» أولاً');
-  if (!el.dataset.u) return home();
+  if (el.matches('[data-home]')) return home();
+  if (token) return view('plan'); // داخلة مسبقاً: ترجع لخطتها
   unit = el.dataset.u; $('lt').textContent = 'دخول ' + unit; $('login').reset(); view('login');
 });
 async function api(data) {
@@ -169,7 +187,7 @@ async function open_() {
   $('note').hidden = !res.draft;
   view('plan'); dirty = false;
   $('pt').textContent = boss ? 'خطط جميع الوحدات' : 'خطة ' + unit;
-  $('add').hidden = $('ap').hidden = $('mine').hidden = $('edit').hidden = boss;
+  $('add2').hidden = $('add').hidden = $('ap').hidden = $('mine').hidden = $('edit').hidden = boss;
   appr = res.appr || [];
   $('send').hidden = !res.viewer;
   $('inbox').hidden = boss; inboxLabel(res.unread);
@@ -345,9 +363,21 @@ function collect() {
     return [unit, v(1), d[0], iso, d[2], v(5), v(6), v(7), v(8)];
   });
 }
+function openPw() { $('pform').reset(); $('perr').textContent = ''; $('pdlg').showModal(); }
+$('pform').onsubmit = async e => {
+  e.preventDefault();
+  if ($('pnew').value !== $('pnew2').value) return $('perr').textContent = 'كلمتا المرور غير متطابقتين';
+  $('psave').disabled = true; $('perr').textContent = 'جارٍ الحفظ…';
+  try {
+    const r = await api({action:'changePw', email:$('pem').value, old:$('pold').value, password:$('pnew').value});
+    if (!r.changed) throw new Error('لم تتغير، تأكدي من تحديث الخادم');
+    $('pdlg').close(); say('تم تغيير كلمة المرور');
+  } catch (x) { $('perr').textContent = x.message; }
+  $('psave').disabled = false;
+};
 async function logout() {
   if (dirty && token) { await save(); if (dirty) return say('لم تُحفظ آخر التعديلات، تأكدي من الإنترنت ثم أعيدي المحاولة'); }
-  clearTimeout(later); all = null; appr = []; $('dlg').close(); $('ndlg').close(); $('from').value = $('to').value = '';
+  clearTimeout(later); all = null; appr = []; $('dlg').close(); $('ndlg').close(); $('pdlg').close(); $('from').value = $('to').value = '';
   // إبطال الجلسة في الخادم
   if (token) fetch(API_URL, {method:'POST', keepalive:true, body:JSON.stringify({action:'logout', token})}).catch(() => {});
   token = ''; localStorage.removeItem('s'); document.querySelector('#plan .bar').hidden = false; home();

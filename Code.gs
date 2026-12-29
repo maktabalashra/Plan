@@ -60,6 +60,7 @@ function doPost(e) {
     var unit = props.getProperty('t_' + q.token) || cache.get('t_' + q.token);
     if (!unit) return out({ error: 'انتهت الجلسة، سجلي الدخول من جديد', expired: true });
     props.setProperty('t_' + q.token, unit);
+    if (q.action === 'changePw') return out(changePw_(q, unit, cache));
     if (q.action === 'pushKey') return out({ pub: vapid_().pub });
     if (q.action === 'pushSub') return out(pushSub_(q.endpoint, unit));
     if (q.action === 'load') {
@@ -142,6 +143,24 @@ function login(q, cache) {
   if (!ok) { cache.put(key, String(fails + 1), 600); return { error: 'الإيميل أو كلمة المرور غير صحيحة' }; }
   var token = Utilities.getUuid(); PropertiesService.getScriptProperties().setProperty('t_' + token, q.unit);
   return { token: token };
+}
+// تغيير كلمة المرور: تُكتب في ورقة المستخدمين وتُنهى جلسات القسم في الأجهزة الأخرى
+function changePw_(q, unit, cache) {
+  var email = String(q.email || '').trim().toLowerCase(), pw = String(q.password || ''), key = 'f_' + unit + email;
+  var fails = Number(cache.get(key) || 0);
+  if (fails >= 5) return { error: 'محاولات كثيرة، انتظري ١٠ دقائق' };
+  if (pw.length < 6 || pw.charAt(0) === '=') return { error: 'كلمة المرور ٦ خانات على الأقل، ولا تبدأ بعلامة =' };
+  var s = users(), rows = s.getDataRange().getDisplayValues(), found = false;
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    if (r[0].trim() === unit && email && r[1].trim().toLowerCase() === email && r[2] && r[2] === String(q.old)) {
+      s.getRange(i + 1, 3).setNumberFormat('@').setValue(pw); found = true;
+    }
+  }
+  if (!found) { cache.put(key, String(fails + 1), 600); return { error: 'الإيميل أو كلمة المرور الحالية غير صحيحة' }; }
+  var props = PropertiesService.getScriptProperties(), all = props.getProperties();
+  Object.keys(all).forEach(function (k) { if (k.indexOf('t_') === 0 && k !== 't_' + q.token && all[k] === unit) props.deleteProperty(k); });
+  return { changed: true };
 }
 // ورقة المستخدمين: تضيف عمود الصلاحية وصف السكرتاريا مرة واحدة
 function users() {
