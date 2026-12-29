@@ -18,3 +18,31 @@
   body.hsd-on .grid>.tile .ico{width:52px;height:52px;padding:11px}
   .tile small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
 }
+
+/* الجوال: نفس شكل اللاب، بقائمة جانبية مصغّرة */
+@media screen and (max-width:820px){
+  .hsd{display:block;position:fixed;top:0;bottom:0;right:0;width:84px;background:#54121f;color:#fff;padding:10px 4px;overflow-y:auto;text-align:center;z-index:5}
+  .hsd .logo{width:64px;background:#fff;border-radius:10px;padding:4px}
+  .hsd a{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:8px;color:#fff;text-decoration:none;font-size:11px;line-height:1.35}
+  .hsd a[aria-current]{background:#8c2d40}
+  .hsd svg{width:20px;height:20px;flex:none}
+  body.hsd-on{padding-right:84px}
+  body.hsd-on .grid{grid-template-columns:1fr}
+}
+@media screen and (max-width:820px){
+  #cal{grid-template-columns:minmax(0,1fr)!important}
+  #cal *{min-width:0}
+  #cal .count{padding-inline:8px}
+  #cal .count h2{font-size:21px}
+  #cal .nums{gap:4px}
+  #cal .nums>div{flex:1 1 0;min-width:0;padding-inline:0}
+  #cal .nums b{font-size:24px}
+  #cal .nums span{font-size:11px}
+  #cal .list{padding-inline:8px}
+  #cal .list .row{gap:6px;font-size:13px}
+  #cal .list em{font-size:12px}
+}
+@media screen and (max-width:820px){
+  #cal .nums{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+  #cal .nums>div{width:auto;min-width:0;margin:0}
+}

@@ -1,0 +1,102 @@
+// ملف PDF على كليشة المكتب: تُرسم الصفحة على canvas (حتى تظهر العربية سليمة) ثم تُحفظ
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('تعذر تحميل صورة الكليشة أو التوقيع')); i.src = src; });
+
+async function buildPdf() {
+  const W = 1654, H = 2339, L = 90, R = W - 90, TOP = 390, BOTTOM = 2140;
+  const boss = !UNITS.includes(unit);
+  const src = document.createElement('div');
+  src.innerHTML = boss ? $('print').innerHTML : table(unit, collect());
+  await document.fonts.load('700 30px Tajawal', 'أ'); await document.fonts.load('400 24px Tajawal', 'أ');
+  const head = await loadImg('letterhead.jpg'), pages = [];
+  let g, y, name = boss ? 'خطط جميع الوحدات' : unit;
+  const font = (size, bold) => g.font = `${bold ? 700 : 400} ${size}px Tajawal, sans-serif`;
+  const text = (t, x, ty, color = '#5c1620', align = 'center') => { g.fillStyle = color; g.textAlign = align; g.fillText(t, x, ty); };
+  function page() {
+    const c = document.createElement('canvas'); c.width = W; c.height = H; pages.push(c);
+    g = c.getContext('2d'); g.direction = 'rtl'; g.textBaseline = 'middle'; g.drawImage(head, 0, 0, W, H);
+    font(44, true); text(name, 285, 158, '#fff');   // اسم الوحدة في الشريط الأيسر
+    y = TOP;
+  }
+  const room = h => { if (y + h <= BOTTOM) return false; page(); return true; };
+  function wrap(t, w) {
+    const out = []; let line = '';
+    for (let word of String(t).split(/\s+/)) {
+      if (g.measureText(line ? line + ' ' + word : word).width <= w) { line = line ? line + ' ' + word : word; continue; }
+      if (line) out.push(line);
+      line = '';
+      for (const ch of word) { if (g.measureText(line + ch).width > w) { out.push(line); line = ''; } line += ch; }
+    }
+    return out.concat(line);
+  }
+  function table_(el) {
+    const rows = [...el.rows].map(r => [...r.cells].map(c => c.textContent));
+    const widths = rows[0].map(h => h === 'المهمة' ? 2.4 : h === 'الوحدة' || h === 'المكلف بالمهمة' ? 1.5 : h === 'الهجري' || h === 'الميلادي' ? 1.4 : 1);
+    const total = widths.reduce((a, b) => a + b);
+    const row = (cells, isHead) => {
+      font(23, isHead);
+      const lines = cells.map((t, i) => wrap(t, (R - L) * widths[i] / total - 16));
+      const h = Math.max(...lines.map(l => l.length)) * 32 + 20;
+      if (!isHead && room(h)) { row(rows[0], true); font(23); }
+      let x = R;
+      lines.forEach((l, i) => {
+        const w = (R - L) * widths[i] / total; x -= w;
+        g.fillStyle = isHead ? '#9e1b3f' : 'rgba(255,255,255,.85)'; g.fillRect(x, y, w, h);
+        g.strokeStyle = '#d9c5c9'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
+        l.forEach((t, n) => text(t, x + w / 2, y + h / 2 + (n - (l.length - 1) / 2) * 32, isHead ? '#fff' : '#3d2228'));
+      });
+      y += h;
+    };
+    room(160); row(rows[0], true); rows.slice(1).forEach(r => row(r, false)); y += 40;
+  }
+  async function signs_(el) {
+    let x = R, tallest = 0;
+    for (const s of el.querySelectorAll('.sig')) {
+      const img = s.querySelector('img'), pic = await loadImg(img.src), w = 460;
+      const k = Math.min((parseInt(img.style.height) || 110) * 1.6 / pic.height, (w - 30) / pic.width), ph = pic.height * k;
+      const h = ph + 150;
+      if (x - w < L) { x = R; y += tallest + 20; tallest = 0; }
+      if (room(h)) { x = R; tallest = 0; }
+      const mid = x - w / 2, after = [...s.childNodes];
+      font(28, true); text(s.querySelector('b').textContent, mid, y + 25);
+      font(24); text(after[2] ? after[2].textContent : '', mid, y + 65);
+      g.drawImage(pic, mid - pic.width * k / 2, y + 90, pic.width * k, ph);
+      text(s.lastChild.textContent, mid, y + 115 + ph);
+      x -= w + 20; tallest = Math.max(tallest, h);
+    }
+    y += tallest + 40;
+  }
+  let first = true;
+  for (const el of src.querySelectorAll('h2,h3,p,table,.sigs')) {
+    if (el.closest('table,.sigs') && !el.matches('table,.sigs')) continue;
+    if (el.matches('h2,h3')) {
+      const t = el.textContent.trim();
+      if (UNITS.includes(t)) name = t;
+      if (first || UNITS.includes(t)) page(); else room(250);
+      font(36, true); text(t, W / 2, y); y += 55;
+    } else {
+      if (first) page();
+      if (el.matches('table')) table_(el);
+      else if (el.matches('.sigs')) await signs_(el);
+      else { room(60); font(28); text(el.textContent, W / 2, y + 20); y += 60; }
+    }
+    first = false;
+  }
+  if (first) page();
+  const doc = new jspdf.jsPDF({unit: 'mm', format: 'a4', compress: true});
+  pages.forEach((c, i) => { if (i) doc.addPage(); doc.addImage(c.toDataURL('image/jpeg', .9), 'JPEG', 0, 0, 210, 297); });
+  return {doc, file: `خطة - ${boss ? 'جميع الوحدات' : unit}.pdf`};
+}
+
+async function doPdf() {
+  if (!window.jspdf) return say('تعذر تجهيز PDF، تأكدي من الإنترنت ثم حدّثي الصفحة');
+  $('pdf').disabled = true; say('جارٍ تجهيز الملف…');
+  try {
+    const {doc, file} = await buildPdf();
+    const f = new File([doc.output('blob')], file, {type: 'application/pdf'});
+    // في الجوال: نافذة المشاركة/الحفظ، وفي الكمبيوتر: تنزيل مباشر
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({files: [f]})) {
+      try { await navigator.share({files: [f]}); } catch (e) { if (e.name !== 'AbortError') doc.save(file); }
+    } else doc.save(file);
+  } catch (e) { fail(e); }
+  $('pdf').disabled = false;
+}

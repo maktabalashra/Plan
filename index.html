@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="calendar.css">
 <style>
 [hidden]{display:none!important}
+.bi{width:20px;height:20px;flex:none}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 10px}
 .when{color:var(--primary);font-weight:700;margin:8px 0;min-height:1em}
@@ -38,12 +39,12 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 #note{color:var(--primary);font-weight:700;margin-bottom:10px}
 #ap{background:var(--text);color:#fff}
 .sigs{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px;break-inside:avoid}
-.sig{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:#fff;color:#222;text-align:center}
+.sig{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:#fff;color:var(--text);text-align:center}
 .sig img,#dlg .pv{display:block;max-width:100%;object-fit:contain;margin:4px auto}
-#dlg{width:min(560px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;margin:auto}
+#dlg{width:min(560px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;margin:4vh auto auto;overscroll-behavior:contain}
 #dlg fieldset{border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:10px}
 #dlg input{width:100%;margin:4px 0 8px}
-#dlg canvas{width:100%;background:#fff;border:2px dashed var(--line);border-radius:10px;touch-action:none;cursor:crosshair}
+#dlg canvas{width:100%;background:#fff;border:2px dashed var(--line);border-radius:10px;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #ndlg{width:min(520px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;margin:auto}
 #ndlg select,#ndlg textarea{width:100%;margin:4px 0 10px;font:inherit}
 .nt{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;white-space:pre-wrap}
@@ -68,12 +69,12 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
   <h2 id="pt"></h2>
   <div class="bar">
     <button class="btn light" id="add" onclick="addTask()">إضافة مهمة</button>
-    <button class="btn light" onclick="doPrint()">طباعة</button>
+    <button class="btn light" id="pdf" onclick="doPdf()">تحميل PDF</button>
     <button class="btn light" onclick="logout()">خروج</button>
     <button class="btn" id="ap" onclick="openApprove()">✔ اعتماد الخطة</button>
     <button class="btn light" id="inbox" onclick="inbox()" hidden></button>
     <button class="btn light" id="send" onclick="compose()" hidden>✍ إرسال ملاحظة لوحدة</button>
-    <button class="btn light" id="bell">🔔 تفعيل الإشعارات</button>
+    <button class="btn light" id="bell"></button>
     <span id="state" role="status"></span>
   </div>
   <p id="note" hidden>هذه مسودة سابقة، وستُعتمد عند أول تعديل.</p>
@@ -158,7 +159,7 @@ async function api(data) {
 const fail = e => say(e.message === 'Failed to fetch' ? 'تعذر الاتصال، تأكدي من الإنترنت ورابط الخادم' : e.message);
 $('login').onsubmit = async e => {
   e.preventDefault(); $('go').disabled = true;
-  try { token = (await api({action:'login', unit, email:$('em').value, password:$('pw').value})).token; sessionStorage.setItem('s', JSON.stringify({unit, token})); await open_(); }
+  try { token = (await api({action:'login', unit, email:$('em').value, password:$('pw').value})).token; localStorage.setItem('s', JSON.stringify({unit, token})); await open_(); }
   catch (x) { fail(x); }
   $('go').disabled = false;
 };
@@ -242,7 +243,7 @@ function openApprove() {
 }
 function addSigner(name, title, img, size) {
   const f = document.createElement('fieldset');
-  f.innerHTML = `<label>الاسم<input class="n" value="${esc(name)}"></label><label>المسمى الوظيفي<input class="t" value="${esc(title)}"></label><p>وقّعي داخل المربع، أو ارفعي صورة التوقيع</p><canvas width="600" height="220"></canvas><input type="file" accept="image/*" aria-label="رفع صورة التوقيع"><button type="button" class="del">مسح التوقيع</button> <button type="button" class="del">حذف الاسم</button><label>حجم التوقيع<input type="range" class="s" min="60" max="220" step="10" value="${Number(size) || 110}"></label><img class="pv" alt="معاينة حجم التوقيع" hidden>`;
+  f.innerHTML = `<label>الاسم<input class="n" value="${esc(name)}"></label><label>المسمى الوظيفي<input class="t" value="${esc(title)}"></label><p>وقّعي داخل المربع، أو ارفعي صورة التوقيع</p><canvas width="600" height="${innerWidth < 600 ? 340 : 220}"></canvas><input type="file" accept="image/*" aria-label="رفع صورة التوقيع"><button type="button" class="del">مسح التوقيع</button> <button type="button" class="del">حذف الاسم</button><label>حجم التوقيع<input type="range" class="s" min="60" max="220" step="10" value="${Number(size) || 110}"></label><img class="pv" alt="معاينة حجم التوقيع" hidden>`;
   const pv = f.querySelector('.pv'), range = f.querySelector('.s');
   const preview = () => { pv.hidden = !c.dataset.signed; if (!pv.hidden) pv.src = trim(c).toDataURL(); pv.style.height = range.value + 'px'; };
   range.oninput = preview;
@@ -250,9 +251,25 @@ function addSigner(name, title, img, size) {
   const reset = () => { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); delete c.dataset.signed; preview(); };
   const picture = src => { const i = new Image(); i.onload = () => { reset(); const k = Math.min(c.width / i.width, c.height / i.height); x.drawImage(i, (c.width - i.width * k) / 2, (c.height - i.height * k) / 2, i.width * k, i.height * k); c.dataset.signed = 1; preview(); }; i.onerror = () => say('تعذر قراءة الصورة'); i.src = src; };
   const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
-  c.onpointerdown = e => { c.setPointerCapture(e.pointerId); x.lineWidth = 4; x.lineCap = 'round'; x.strokeStyle = '#111'; x.beginPath(); x.moveTo(...at(e)); };
-  c.onpointermove = e => { if (!c.hasPointerCapture(e.pointerId)) return; x.lineTo(...at(e)); x.stroke(); c.dataset.signed = 1; };
-  c.onpointerup = preview;
+  // خط منحني بين النقاط حتى يكون التوقيع ناعماً، والمعاينة تتأخر قليلاً حتى لا تقطع الكتابة
+  let pen = null, last, mid, wait;
+  c.onpointerdown = e => {
+    if (pen !== null) return;
+    e.preventDefault(); clearTimeout(wait); pen = e.pointerId; c.setPointerCapture(pen);
+    x.lineWidth = 4 * Math.max(1, c.width / c.getBoundingClientRect().width / 1.6); x.lineCap = x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = '#5c1620';
+    last = mid = at(e); x.beginPath(); x.arc(...last, x.lineWidth / 2, 0, 7); x.fill();
+  };
+  c.onpointermove = e => {
+    if (e.pointerId !== pen) return;
+    const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const p of all.length ? all : [e]) {
+      const now = at(p), m = [(last[0] + now[0]) / 2, (last[1] + now[1]) / 2];
+      x.beginPath(); x.moveTo(...mid); x.quadraticCurveTo(...last, ...m); x.stroke(); last = now; mid = m;
+    }
+    c.dataset.signed = 1;
+  };
+  c.onpointerup = c.onpointercancel = e => { if (e.pointerId !== pen) return; pen = null; wait = setTimeout(preview, 700); };
+  c.ontouchstart = c.ontouchmove = e => e.preventDefault();
   f.querySelector('[type=file]').onchange = e => { const file = e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => picture(r.result); r.readAsDataURL(file); };
   clear.onclick = () => { reset(); f.querySelector('[type=file]').value = ''; };
   remove.onclick = () => { if ($('signers').children.length > 1) f.remove(); };
@@ -328,11 +345,12 @@ function collect() {
     return [unit, v(1), d[0], iso, d[2], v(5), v(6), v(7), v(8)];
   });
 }
-function doPrint() { if (UNITS.includes(unit)) $('print').innerHTML = table(unit, collect()); window.print(); }
 async function logout() {
   if (dirty && token) { await save(); if (dirty) return say('لم تُحفظ آخر التعديلات، تأكدي من الإنترنت ثم أعيدي المحاولة'); }
   clearTimeout(later); all = null; appr = []; $('dlg').close(); $('ndlg').close(); $('from').value = $('to').value = '';
-  token = ''; sessionStorage.removeItem('s'); document.querySelector('#plan .bar').hidden = false; home();
+  // إبطال الجلسة في الخادم
+  if (token) fetch(API_URL, {method:'POST', keepalive:true, body:JSON.stringify({action:'logout', token})}).catch(() => {});
+  token = ''; localStorage.removeItem('s'); document.querySelector('#plan .bar').hidden = false; home();
 }
 // ===== التطبيق والإشعارات =====
 const BASE_SW = 'sw.js?api=' + encodeURIComponent(API_URL);
@@ -347,7 +365,8 @@ $('install').onclick = () => {
   else alert('في الآيفون: افتحي الموقع في Safari ثم زر المشاركة ← «إضافة إلى الشاشة الرئيسية».\nفي غيره: قائمة المتصفح ← «تثبيت التطبيق».');
 };
 const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const painted = on => $('bell').textContent = on ? '🔔 الإشعارات مفعلة' : '🔔 تفعيل الإشعارات';
+const BELL = 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4';
+const painted = on => $('bell').innerHTML = svg(BELL, 'class="bi"') + (on ? 'الإشعارات مفعلة' : 'تفعيل الإشعارات');
 async function subscribe() {
   const reg = await navigator.serviceWorker.ready;
   const {pub} = await api({action:'pushKey'});
@@ -371,7 +390,7 @@ $('bell').onclick = async () => {
 };
 // ===== الملاحظات =====
 const INBOX = 'الملاحظات الواردة من مكتب إشراف الداخل';
-function inboxLabel(n) { $('inbox').textContent = '📩 ' + INBOX + (n ? ` (${n} جديدة)` : ''); }
+function inboxLabel(n) { $('inbox').innerHTML = svg('M3 13l3-8h12l3 8v6H3zM3 13h5l2 3h4l2-3h5', 'class="bi"') + INBOX + (n ? ` (${n} جديدة)` : ''); }
 async function inbox() {
   $('nh').textContent = INBOX; $('nsend').hidden = true; $('nb').textContent = 'جارٍ التحميل…';
   $('ndlg').showModal();
@@ -395,7 +414,7 @@ async function sendNote() {
   $('nsend').disabled = false;
 }
 window.onbeforeunload = () => dirty || undefined;
-try { const s = JSON.parse(sessionStorage.getItem('s')); if (s) {
+try { const s = JSON.parse(localStorage.getItem('s')); if (s) {
   unit = s.unit; token = s.token;
   // تبقى في نفس الصفحة أثناء التحميل
   view('plan'); $('pt').textContent = 'جارٍ التحميل…'; document.querySelector('#plan .bar').hidden = true;
@@ -403,6 +422,8 @@ try { const s = JSON.parse(sessionStorage.getItem('s')); if (s) {
     .catch(e => { fail(e); if (token) $('pt').textContent = 'تعذر التحميل، حدّثي الصفحة'; });
 } } catch (e) {}
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="pdf.js"></script>
 <script src="calendar.js"></script>
 </body>
 </html>

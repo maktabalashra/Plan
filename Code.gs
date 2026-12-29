@@ -54,9 +54,12 @@ function doPost(e) {
     var q = JSON.parse(e.postData.contents), cache = CacheService.getScriptCache();
     if (q.action === 'login') return out(login(q, cache));
     if (q.action === 'pushFetch') return out(pushFetch_(q.endpoint));
-    var unit = cache.get('t_' + q.token);
+    var props = PropertiesService.getScriptProperties();
+    if (q.action === 'logout') { props.deleteProperty('t_' + q.token); cache.remove('t_' + q.token); return out({ ok: true }); }
+    // الجلسة محفوظة دائماً حتى تضغط المستخدمة «خروج»
+    var unit = props.getProperty('t_' + q.token) || cache.get('t_' + q.token);
     if (!unit) return out({ error: 'انتهت الجلسة، سجلي الدخول من جديد', expired: true });
-    cache.put('t_' + q.token, unit, 21600); // تتجدد الجلسة مع كل استخدام
+    props.setProperty('t_' + q.token, unit);
     if (q.action === 'pushKey') return out({ pub: vapid_().pub });
     if (q.action === 'pushSub') return out(pushSub_(q.endpoint, unit));
     if (q.action === 'load') {
@@ -137,7 +140,7 @@ function login(q, cache) {
     return r[0].trim() === q.unit && email && r[1].trim().toLowerCase() === email && r[2] && r[2] === String(q.password);
   });
   if (!ok) { cache.put(key, String(fails + 1), 600); return { error: 'الإيميل أو كلمة المرور غير صحيحة' }; }
-  var token = Utilities.getUuid(); cache.put('t_' + token, q.unit, 21600);
+  var token = Utilities.getUuid(); PropertiesService.getScriptProperties().setProperty('t_' + token, q.unit);
   return { token: token };
 }
 // ورقة المستخدمين: تضيف عمود الصلاحية وصف السكرتاريا مرة واحدة
