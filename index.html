@@ -39,6 +39,21 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 .del{border:0;border-radius:10px;background:#f3e9e4;color:var(--primary);font:inherit;font-weight:700;padding:12px 20px;cursor:pointer}
 #msg button{border:0;border-radius:8px;background:#fff;color:var(--primary);font:inherit;font-weight:700;padding:6px 14px;margin-inline-start:8px;cursor:pointer}
 .task.moved{outline:4px solid #c9a24b;background:#fff8e6}
+#views button[aria-pressed=true]{background:var(--primary);color:#fff}
+.thead{display:none}
+#edit.tbl{overflow-x:auto;margin-bottom:12px}
+#edit.tbl .thead,#edit.tbl .task{display:grid;grid-template-columns:2fr 1.25fr 1.25fr 1.5fr 1.3fr 1fr 1.2fr 1.15fr 74px;min-width:1100px}
+#edit.tbl .thead{background:var(--primary);color:#fff;font-weight:700;font-size:14px;text-align:center}#edit.tbl .thead span{padding:9px 4px}
+#edit.tbl .task{gap:0;padding:0;margin:0;border-radius:0;border-top:0}
+#edit.tbl .task>label,#edit.tbl .task>.done{grid-column:auto;font-size:0;margin:0;padding:5px;border-inline-start:1px solid var(--line);align-content:start;min-width:0}
+#edit.tbl .task input,#edit.tbl .task select,#edit.tbl .task textarea{font-size:14px;height:42px;min-height:42px;margin:0;padding:4px 6px}
+#edit.tbl .task select+select,#edit.tbl .task textarea+select,#edit.tbl .task .oth input{margin-top:4px!important}
+#edit.tbl .done{flex-direction:column;flex-wrap:nowrap;gap:4px}
+#edit.tbl .done button{padding:5px;font-size:13px}#edit.tbl .done input{flex:none;width:100%}
+#edit.tbl .foot{display:contents}
+#edit.tbl .del{align-self:start;margin:5px;padding:9px 4px;font-size:12px}
+#edit.tbl .when{order:1;grid-column:1/-1;margin:0;padding:0 8px 5px;font-size:12px;min-height:0}
+#edit.tbl .when:empty{display:none}
 #state{align-self:center;color:var(--primary);font-weight:700}
 #filter{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0 14px}
 #filter label{margin:0;flex:1 1 170px}
@@ -127,6 +142,7 @@ td{white-space:pre-line}
     <span id="state" role="status"></span>
   </div>
   <p id="note" hidden>هذه مسودة سابقة، وستُعتمد عند أول تعديل.</p>
+  <div class="bar" id="views" role="group" aria-label="طريقة الكتابة"><button type="button" class="btn light" data-v="cards" onclick="setView('cards')">▤ بطاقات</button><button type="button" class="btn light" data-v="tbl" onclick="setView('tbl')">▦ جدول</button></div>
   <div id="edit"></div>
   <div class="bar"><button type="button" class="btn light" id="add2" onclick="addTask()">+ إضافة مهمة</button></div>
   <div id="mine"></div>
@@ -259,6 +275,7 @@ async function open_(data, cached) {
   view('plan'); dirty = false;
   $('pt').textContent = boss ? 'خطط جميع الوحدات' : 'خطة ' + unit;
   $('add2').hidden = $('add').hidden = $('ap').hidden = $('mine').hidden = $('edit').hidden = boss;
+  $('views').hidden = boss; setView(localStorage.getItem('view'));
   appr = res.appr || []; members = res.members || [];
   $('mem').hidden = boss;
   $('statb').innerHTML = svg('M4 20V10M10 20V4M16 20v-7M22 20H2', 'class="bi"') + 'الإنجاز';
@@ -438,7 +455,7 @@ function table(u, rows) {
 function addTask(r) {
   const isNew = !Array.isArray(r); if (isNew) r = [];
   const iso = (String(r[3]).match(/\d{4}-\d\d-\d\d/) || [''])[0];
-  if (!$('rows')) $('edit').innerHTML = '<div id="rows"></div>';
+  if (!$('rows')) $('edit').innerHTML = '<div class="thead" aria-hidden="true">' + ['المهمة','من تاريخ','إلى تاريخ','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف','الإنجاز',''].map(h => `<span>${h}</span>`).join('') + '</div><div id="rows"></div>';
   const c = document.createElement('div');
   c.className = 'task';
   const f = (i, label, cls) => `<label class="${cls || ''}">${label}<input data-i="${i}" value="${esc(r[i])}"></label>`;
@@ -520,6 +537,13 @@ function settle(e) {
 }
 document.addEventListener('focusin', settle);
 document.addEventListener('click', settle);
+// طريقتان للكتابة: بطاقات أو جدول، بالبيانات نفسها
+function setView(v) {
+  v = v === 'tbl' ? 'tbl' : 'cards';
+  localStorage.setItem('view', v);
+  $('edit').classList.toggle('tbl', v === 'tbl');
+  $('views').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+}
 function collect() {
   return [...document.querySelectorAll('#rows .task')].filter(c => [...c.querySelectorAll('input,select,textarea')].some(x => x.value.trim())).map(c => {
     const v = i => { const x = c.querySelector(`[data-i="${i}"]`).value; return (x === OTHER ? c.querySelector(`[data-i="${i}"] + .oth input`).value : x).trim(); }, to = c.querySelector('.end').value, iso = v(3) || to, d = dates(iso);
