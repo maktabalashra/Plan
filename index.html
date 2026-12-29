@@ -233,9 +233,10 @@ td{white-space:pre-line}
 const API_URL = 'https://script.google.com/macros/s/AKfycbw24IXO_KRhoJ4YA4XceA8rU6RksZAAoDEj-jwQnoePFdXDG9qRA9_KbKRpFjO_U0XCVQ/exec';
 const BOSS = 'مديرة مكتب إشراف الداخل';
 const SEC = 'السكرتاريا';
+const MGR = 'مديرة شؤون المكاتب';
 const UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات'];
 const HEAD = ['المهمة','اليوم','الميلادي','الهجري','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف'];
-const ICONS = ['M4 8h16l-2 12H6zM9 8V5h6v3','M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c2-8 14-8 16 0','M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1v14','M9 4h6v3H9zM9 5H6v16h12V5h-3M9 14l2 2 4-4','M8 4a3 3 0 100 6 3 3 0 000-6zM3 20c0-9 10-9 10 0M17 9a2 2 0 100 4 2 2 0 000-4zM15 20c0-6 6-6 6 0','M6 3h12v18H6zM9 8h6M9 12h6M9 16h3','M4 21V8l8-5 8 5v13zM9 21v-6h6v6','M4 5h16v14H4zM4 6l8 7 8-7'];
+const ICONS = ['M4 8h16l-2 12H6zM9 8V5h6v3','M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c2-8 14-8 16 0','M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1v14','M9 4h6v3H9zM9 5H6v16h12V5h-3M9 14l2 2 4-4','M8 4a3 3 0 100 6 3 3 0 000-6zM3 20c0-9 10-9 10 0M17 9a2 2 0 100 4 2 2 0 000-4zM15 20c0-6 6-6 6 0','M6 3h12v18H6zM9 8h6M9 12h6M9 16h3','M4 21V8l8-5 8 5v13zM9 21v-6h6v6','M3 21h18M5 21V4h9v17M14 9h5v12M8 8h3M8 12h3M8 16h3','M4 5h16v14H4zM4 6l8 7 8-7'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s || '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 let unit = '', token = '', dirty = false, timer;
@@ -288,7 +289,7 @@ function setBusy(list) {
   if (found.length) say(found[0]);
 }
 const svg = (d, c) => `<svg ${c} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const ALL = UNITS.concat(BOSS, SEC);
+const ALL = UNITS.concat(BOSS, MGR, SEC);
 $('units').innerHTML = ALL.map((n, i) => `<button type="button" class="tile" data-u="${n}">${svg(ICONS[i], 'class="ico"')}<b>${n}</b></button>`).join('');
 const side = document.createElement('aside');
 side.className = 'hsd';
@@ -764,7 +765,7 @@ $('bell').onclick = async () => {
   try { await subscribe(); say('تم تفعيل الإشعارات'); } catch (e) { fail(e); }
 };
 // ===== الملاحظات =====
-const INBOX = 'الملاحظات الواردة من مكتب إشراف الداخل';
+const INBOX = 'الملاحظات الواردة';
 function inboxLabel(n) { unreadN = n || 0; $('inbox').innerHTML = svg('M3 13l3-8h12l3 8v6H3zM3 13h5l2 3h4l2-3h5', 'class="bi"') + INBOX + (n ? ` (${n} جديدة)` : ''); }
 let unreadN = 0;
 const seenTag = d => d ? `<span class="seen">✓ تم الاطلاع ${esc(dates(d)[2])}</span>` : '<span class="seen no">لم يتم الاطلاع</span>';

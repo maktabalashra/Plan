@@ -2,6 +2,7 @@
 var UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات'];
 var BOSS = 'مديرة مكتب إشراف الداخل';
 var SEC = 'السكرتاريا';
+var MGR = 'مديرة شؤون المكاتب';
 var HEAD = ['الوحدة','المهمة','اليوم','التاريخ الميلادي','التاريخ الهجري','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف'];
 
 // شغّلي هذه الدالة مرة واحدة من داخل المحرر
@@ -10,7 +11,7 @@ function setup() {
   var ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName('المستخدمين')) {
     var u = ss.insertSheet('المستخدمين');
-    var rows = [['الوحدة','الإيميل','كلمة المرور']].concat(UNITS.concat(BOSS).map(function (n) { return [n,'','']; }));
+    var rows = [['الوحدة','الإيميل','كلمة المرور']].concat(UNITS.concat(BOSS, MGR).map(function (n) { return [n,'','']; }));
     u.getRange('A:C').setNumberFormat('@');
     u.getRange(1,1,rows.length,3).setValues(rows);
     u.setRightToLeft(true).setFrozenRows(1); u.setColumnWidths(1,3,220);
@@ -86,7 +87,7 @@ function doPost(e) {
       var lk = LockService.getScriptLock(); lk.waitLock(20000);
       try { sheet('الملاحظات').appendRow([to, Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd'), unit, safe(text), 'لا']); }
       finally { lk.releaseLock(); }
-      try { notify([to], 'ملاحظة واردة', 'وصلتكم ملاحظة من مكتب إشراف الداخل'); } catch (err) { console.error(err); }
+      try { notify([to], 'ملاحظة واردة', 'وصلتكم ملاحظة من ' + (unit === MGR ? MGR : 'مكتب إشراف الداخل')); } catch (err) { console.error(err); }
       return out({ ok: true });
     }
     if (q.action === 'notes') return out({ notes: notes_().filter(function (n) { return n.to === unit; }).reverse() });
@@ -225,13 +226,19 @@ function remember_(unit, signs) {
 // ورقة المستخدمين: تضيف عمود الصلاحية وصف السكرتاريا مرة واحدة
 function users() {
   var s = SpreadsheetApp.getActive().getSheetByName('المستخدمين');
-  if (s.getRange(1,4).getValue()) return s;
+  if (s.getRange(1,4).getValue()) return addMgr_(s);
   var names = s.getDataRange().getDisplayValues().map(function (r) { return r[0].trim(); });
   if (names.indexOf(SEC) < 0) { s.appendRow([SEC,'','']); names.push(SEC); }
   s.getRange(1,4).setValue('الاطلاع على كل الخطط');
   s.getRange(2,4,s.getMaxRows() - 1,1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['نعم','لا'], true).build());
   names.forEach(function (n, i) { if (n === BOSS || n === SEC) s.getRange(i + 1,4).setValue('نعم'); });
   s.setColumnWidth(4,180);
+  return addMgr_(s);
+}
+// تضيف صف مديرة شؤون المكاتب مرة واحدة، بنفس صلاحية الاطلاع
+function addMgr_(s) {
+  var found = s.getDataRange().getDisplayValues().some(function (r) { return r[0].trim() === MGR; });
+  if (!found) { s.appendRow([MGR,'','']); s.getRange(s.getLastRow(),4).setValue('نعم'); }
   return s;
 }
 // ورقة المستخدمين تُقرأ مرة واحدة في الطلب
