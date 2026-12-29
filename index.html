@@ -44,7 +44,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 /* الجدول بنفس شكل جدول مديرة مكتب إشراف الداخل */
 .cell{display:none}
 #edit.tbl{overflow-x:auto;margin-bottom:18px}
-#edit.tbl .thead,#edit.tbl .task{display:grid;grid-template-columns:minmax(160px,2fr) 66px 128px 128px minmax(130px,1.3fr) minmax(105px,1.1fr) 80px minmax(115px,1.2fr) 76px 30px;min-width:1080px;gap:0;padding:0;margin:0;background:#fff;font-size:13px;text-align:center;border:0;border-radius:0;border-inline-start:1px solid var(--line)}
+#edit.tbl .thead,#edit.tbl .task{display:grid;grid-template-columns:minmax(150px,2fr) 66px 128px 136px minmax(130px,1.3fr) minmax(105px,1.1fr) 80px minmax(115px,1.2fr) 76px 30px;min-width:1080px;gap:0;padding:0;margin:0;background:#fff;font-size:13px;text-align:center;border:0;border-radius:0;border-inline-start:1px solid var(--line)}
 #edit.tbl .thead{background:var(--primary);color:#fff;font-weight:700}
 #edit.tbl .thead span,#edit.tbl .task>label,#edit.tbl .task>.done,#edit.tbl .cell,#edit.tbl .del{border:0;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}
 #edit.tbl .thead span{padding:7px}
@@ -86,6 +86,9 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 #edit.tbl .task.has-end>:nth-child(2),#edit.tbl .task:focus-within>:nth-child(2){border-bottom:0;justify-content:flex-end}
 #edit.tbl .task.has-end>:nth-child(3),#edit.tbl .task:focus-within>:nth-child(3){justify-content:flex-start}
 #edit.tbl .task.has-end>label:nth-child(2),#edit.tbl .task:focus-within>label:nth-child(2){grid-row:1}
+#edit.tbl .task>.cell{white-space:pre;line-height:2.4;align-items:center}
+#state{min-height:1.6em}
+#views{margin-top:6px}
 #state{align-self:center;color:var(--primary);font-weight:700}
 #filter{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0 14px}
 #filter label{margin:0;flex:1 1 170px}
@@ -307,6 +310,9 @@ async function open_(data, cached) {
   view('plan'); dirty = false;
   $('pt').textContent = boss ? 'خطط جميع الوحدات' : 'خطة ' + unit;
   $('add2').hidden = $('add').hidden = $('ap').hidden = $('mine').hidden = $('edit').hidden = boss;
+  const low = $('add2').parentElement, high = document.querySelector('#plan .bar');
+  $('add').hidden = true;
+  if (boss) high.prepend($('pdf'), $('pdfu')); else low.append($('pdf'), $('pdfu'));
   $('views').hidden = boss; setView(localStorage.getItem('view'));
   appr = res.appr || []; members = res.members || [];
   $('mem').hidden = boss;
@@ -527,8 +533,8 @@ function addTask(r) {
     c.querySelector('.end').min = from;
     const span = from && to > from;
     c.classList.toggle('has-end', !!to);
-    c.querySelector('.c-day').textContent = span ? `${d[0]} – ${e[0]}` : d[0];
-    c.querySelector('.c-hij').textContent = span ? `${d[2]} إلى ${e[2]}` : d[2];
+    c.querySelector('.c-day').textContent = span ? `${d[0]}\n${e[0]}` : d[0];
+    c.querySelector('.c-hij').textContent = span ? `من ${d[2]}\nإلى ${e[2]}` : d[2];
     c.querySelector('.when').classList.toggle('bad', !!(from && to && to < from));
     // الميلادي ظاهر في خانة التاريخ، فيُخفى تكراره في الجدول
     const line = x => `${x[0]} — ${x[2]}<span class="greg"> — ${x[1]}</span>`;
