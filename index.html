@@ -37,6 +37,8 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 .task .foot{grid-column:1/-1}
 .task .when{margin:0 0 10px;font-size:16px}
 .del{border:0;border-radius:10px;background:#f3e9e4;color:var(--primary);font:inherit;font-weight:700;padding:12px 20px;cursor:pointer}
+#msg button{border:0;border-radius:8px;background:#fff;color:var(--primary);font:inherit;font-weight:700;padding:6px 14px;margin-inline-start:8px;cursor:pointer}
+.task.moved{outline:4px solid #c9a24b;background:#fff8e6}
 #state{align-self:center;color:var(--primary);font-weight:700}
 #filter{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0 14px}
 #filter label{margin:0;flex:1 1 170px}
@@ -472,8 +474,7 @@ function addTask(r) {
   c.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { st.value = st.value === b.dataset.s ? '' : b.dataset.s; paint(); changed(0); });
   paint();
   c.oninput = () => { show(); changed(); };
-  // الترتيب بعد الخروج من خانة التاريخ، لا أثناء كتابتها
-  c.querySelector('[type=date]').addEventListener('blur', () => setTimeout(() => { if (c.isConnected && order()) changed(); }));
+  c.querySelector('[data-i="3"]').addEventListener('input', () => pending = c);
   c.querySelector('.del').onclick = e => { const b = e.target; if (b.dataset.sure) { c.remove(); changed(0); } else { b.dataset.sure = 1; b.textContent = 'تأكيد الحذف'; } };
   show(); $('rows').appendChild(c);
   if (isNew) c.querySelector('input').focus();
@@ -496,6 +497,29 @@ function order() {
   } else sorted.forEach(c => box.appendChild(c));
   return true;
 }
+// لا تنتقل المهمة إلا بعد الانتهاء منها كلها، ثم تُتبَع وتُميَّز حتى لا تضيع
+let pending = null;
+function settle(e) {
+  const c = pending;
+  if (!c || c.contains(e.target) || e.target.closest('#msg')) return;
+  pending = null;
+  if (!c.isConnected) return;
+  const at = () => [...c.parentNode.children].indexOf(c), before = at();
+  if (!order()) return;
+  changed();
+  if (at() === before) return;
+  c.classList.add('moved'); setTimeout(() => c.classList.remove('moved'), 6000);
+  const show = () => c.scrollIntoView({block: 'center', behavior: 'smooth'});
+  if (!document.activeElement.closest('#rows .task')) return show();
+  // تكتبين في مهمة أخرى: لا تتحرك الشاشة، ويظهر زر للوصول إلى المنقولة
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = 'اعرضيها';
+  b.onclick = () => { show(); $('msg').hidden = true; };
+  say('رُتّبت المهمة «' + (c.querySelector('[data-i="1"]').value || 'بلا عنوان') + '» حسب تاريخها ');
+  $('msg').append(b); clearTimeout(timer); timer = setTimeout(() => $('msg').hidden = true, 6000);
+}
+document.addEventListener('focusin', settle);
+document.addEventListener('click', settle);
 function collect() {
   return [...document.querySelectorAll('#rows .task')].filter(c => [...c.querySelectorAll('input,select,textarea')].some(x => x.value.trim())).map(c => {
     const v = i => { const x = c.querySelector(`[data-i="${i}"]`).value; return (x === OTHER ? c.querySelector(`[data-i="${i}"] + .oth input`).value : x).trim(); }, to = c.querySelector('.end').value, iso = v(3) || to, d = dates(iso);
