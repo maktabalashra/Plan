@@ -76,7 +76,7 @@ function doPost(e) {
       }
       if (!all) appr = appr.filter(function (r) { return r[0] === unit; });
       return out({ members: editor ? membersOf_(unit) : [], rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr,
-        viewer: seeAll(unit), unread: editor ? myNotes(unit).filter(function (r) { return r[4] !== 'نعم'; }).length : 0 });
+        viewer: seeAll(unit), unread: editor ? notes_().filter(function (n) { return n.to === unit && !n.seen; }).length : 0 });
     }
     if (q.action === 'members') {
       if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
@@ -102,14 +102,22 @@ function doPost(e) {
       try { notify([to], 'ملاحظة واردة', 'وصلتكم ملاحظة من مكتب إشراف الداخل'); } catch (err) { console.error(err); }
       return out({ ok: true });
     }
-    if (q.action === 'notes') {
-      if (UNITS.indexOf(unit) < 0) return out({ notes: [] });
+    if (q.action === 'notes') return out({ notes: notes_().filter(function (n) { return n.to === unit; }).reverse() });
+    if (q.action === 'sent') {
+      if (!seeAll(unit)) return out({ error: 'ليست لديك صلاحية الاطلاع' });
+      return out({ notes: notes_().reverse() });
+    }
+    if (q.action === 'ack') {
       var lk2 = LockService.getScriptLock(); lk2.waitLock(20000);
       try {
-        var notes = myNotes(unit), s = sheet('الملاحظات');
-        s.getDataRange().getDisplayValues().forEach(function (r, i) { if (i && r[0] === unit && r[4] !== 'نعم') s.getRange(i + 1, 5).setValue('نعم'); });
+        var n = notes_().filter(function (x) { return x.id === Number(q.id) && x.to === unit; })[0];
+        if (!n) return out({ error: 'الملاحظة غير موجودة' });
+        var day = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd'), ns = sheet('الملاحظات');
+        ns.getRange(1, 6).setValue('تاريخ الاطلاع');
+        ns.getRange(n.id, 5).setValue('نعم');
+        ns.getRange(n.id, 6).setNumberFormat('@').setValue(day);
       } finally { lk2.releaseLock(); }
-      return out({ notes: notes.reverse() });
+      return out({ seen: day });
     }
     if (q.action === 'save' || q.action === 'draft' || q.action === 'approve') {
       if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
@@ -167,7 +175,7 @@ function changePw_(q, unit, cache) {
   var email = String(q.email || '').trim().toLowerCase(), pw = String(q.password || ''), key = 'f_' + unit + email;
   var fails = Number(cache.get(key) || 0);
   if (fails >= 5) return { error: 'محاولات كثيرة، انتظري ١٠ دقائق' };
-  if (pw.length < 6 || pw.charAt(0) === '=') return { error: 'كلمة المرور ٦ خانات على الأقل، ولا تبدأ بعلامة =' };
+  if (pw.length < 4 || pw.charAt(0) === '=') return { error: 'كلمة المرور ٤ خانات على الأقل، ولا تبدأ بعلامة =' };
   var s = users(), rows = s.getDataRange().getDisplayValues(), found = false;
   for (var i = 1; i < rows.length; i++) {
     var r = rows[i];
@@ -218,7 +226,11 @@ function seeAll(unit) {
 }
 function read(s) { return s.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; }); }
 // إشعار من لديهن صلاحية الاطلاع. المفاتيح في: Project Settings ← Script Properties
-function myNotes(unit) { return read(sheet('الملاحظات')).filter(function (r) { return r[0] === unit; }); }
+function notes_() {
+  return sheet('الملاحظات').getDataRange().getDisplayValues()
+    .map(function (r, i) { return { id: i + 1, to: r[0], date: r[1], from: r[2], text: r[3], seen: r[5] || '' }; })
+    .slice(1).filter(function (n) { return n.to; });
+}
 function notifyApproval(unit) {
   var to = users().getDataRange().getDisplayValues().slice(1)
     .filter(function (r) { return String(r[3]).trim() === 'نعم' && r[0].trim() !== unit; })

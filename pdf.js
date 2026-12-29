@@ -69,14 +69,23 @@ async function buildPdf() {
   for (const el of src.querySelectorAll('h2,h3,p,table,.sigs')) {
     if (el.closest('table,.sigs') && !el.matches('table,.sigs')) continue;
     if (el.matches('h2,h3')) {
-      const t = el.textContent.trim();
+      let t = el.textContent.trim();
       if (UNITS.includes(t)) name = t;
       if (first || UNITS.includes(t)) page(); else room(250);
-      font(36, true); text(t, W / 2, y); y += 55;
+      if (UNITS.includes(t)) {
+        // العنوان: خطة الوحدة من أول تاريخ إلى آخر تاريخ
+        const tb = el.nextElementSibling && el.nextElementSibling.querySelector('table');
+        const ds = tb ? [...tb.rows].slice(1).flatMap(r => [...r.cells].map(c => c.textContent).filter(v => /^\d{4}-\d\d-\d\d$/.test(v))).sort() : [];
+        t = `خطة ${t}` + (ds.length ? ` من ${dates(ds[0])[2]} إلى ${dates(ds[ds.length - 1])[2]}` : '');
+      }
+      let size = 36; font(size, true);
+      while (g.measureText(t).width > R - L && size > 22) font(--size, true);
+      text(t, W / 2, y); y += 55;
     } else {
       if (first) page();
       if (el.matches('table')) table_(el);
       else if (el.matches('.sigs')) await signs_(el);
+      else if (el.matches('.pend')) { for (const s of el.children) { room(50); font(28); text(s.textContent, W / 2, y + 15); y += 50; } }
       else { room(60); font(28); text(el.textContent, W / 2, y + 20); y += 60; }
     }
     first = false;
