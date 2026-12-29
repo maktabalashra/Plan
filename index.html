@@ -301,7 +301,7 @@ $('mode').onchange = $('from').onchange = $('to').onchange = render;
 $('clear').onclick = () => { $('from').value = $('to').value = ''; render(); };
 // الحفظ التلقائي: ينتظر توقف الكتابة قليلاً
 function changed(wait) {
-  dirty = true; changes++;
+  dirty = true; changes++; $('state').textContent = 'جارٍ الحفظ…';
   clearTimeout(later); later = setTimeout(save, wait === undefined ? 1500 : wait);
 }
 function save() {
@@ -313,7 +313,7 @@ function save() {
     keep({rows, draft: false, appr});
     status();
     $('note').hidden = true;
-    if (n === changes) { dirty = false; $('state').textContent = ''; }
+    if (n === changes) { dirty = false; $('state').textContent = 'تم الحفظ ✓'; }
     render();
   }).catch(e => {
     fail(e); $('state').textContent = 'لم يُحفظ، ستُعاد المحاولة';
@@ -404,7 +404,7 @@ async function approve() {
     if (!r.approved) throw new Error('لم يتم الاعتماد، تأكدي من تحديث الخادم');
     const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
     appr = appr.filter(a => a[0] !== unit).concat(list.map(s => [unit, s.name, s.title, s.img, day, s.size]));
-    dirty = false; $('note').hidden = true; $('state').textContent = '';
+    dirty = false; $('note').hidden = true; $('state').textContent = 'تم الاعتماد ✓';
     if (r.members) members = r.members; keep({rows: collect(), draft: false, appr, members});
     status(); render(); $('dlg').close();
   } catch (e) { $('derr').textContent = e.message; if (dirty) changed(); }
