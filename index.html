@@ -278,17 +278,19 @@ async function open_(data, cached) {
 }
 let all = null, saving = null, changes = 0, later;
 const isoOf = r => (String(r[3]).match(/\d{4}-\d\d-\d\d/) || [''])[0];
+// المهمة الممتدة تُحفظ «من إلى»، وتاريخ نهايتها هو الأخير
+const endOf = r => (String(r[3]).match(/\d{4}-\d\d-\d\d/g) || ['']).pop();
 function render() {
   if (!all) return;
   const boss = !UNITS.includes(unit), from = $('from').value, to = $('to').value, today = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
   // خطة الوحدة الحالية تُؤخذ من الشاشة حتى تظهر آخر التعديلات
   let data = boss ? all : all.filter(r => r[0] !== unit).concat(collect());
-  data = data.filter(r => { const d = isoOf(r); return (!from && !to) || (d && (!from || d >= from) && (!to || d <= to)); });
+  data = data.filter(r => { const d = isoOf(r); return (!from && !to) || (d && (!from || endOf(r) >= from) && (!to || d <= to)); });
   let html;
   if ($('mode').value === 'near') {
     // القادمة أولاً من الأقرب، ثم السابقة من الأحدث، ثم التي بلا تاريخ
-    const rank = d => !d ? 2 : d >= today ? 0 : 1;
-    data.sort((a, b) => { const x = isoOf(a), y = isoOf(b); return rank(x) - rank(y) || (rank(x) === 1 ? y.localeCompare(x) : x.localeCompare(y)); });
+    const rank = r => !isoOf(r) ? 2 : endOf(r) >= today ? 0 : 1;
+    data.sort((a, b) => { const x = isoOf(a), y = isoOf(b); return rank(a) - rank(b) || (rank(a) === 1 ? y.localeCompare(x) : x.localeCompare(y)); });
     html = data.length ? `<div class="scroll"><table><tr>${['الوحدة', ...HEAD].map(h => `<th>${h}</th>`).join('')}</tr>${data.map(r => `<tr>${r.slice(0, 9).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` + UNITS.filter(u => data.some(r => r[0] === u) && signs(u)).map(u => `<h3>اعتماد ${u}</h3>${signs(u)}`).join('') : '<p>لا توجد مهام معتمدة أو مضافة في هذه الفترة.</p>';
   } else {
     const others = UNITS.filter(u => u !== unit), pend = others.filter(u => !data.some(r => r[0] === u) && !signs(u));
@@ -443,12 +445,15 @@ function addTask(r) {
     const v = String(r[i] || ''), all = v && !items.includes(v) ? items.concat(v) : items;
     return `<label>${label}<select data-i="${i}"><option value="">اختاري</option>${all.map(x => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}${other ? `<option value="${OTHER}">${other}</option>` : ''}</select><span class="oth" hidden><input aria-label="${label}" placeholder="اكتبي هنا"></span></label>`;
   };
-  c.innerHTML = f(1,'المهمة') + `<label>التاريخ (ميلادي)<input type="date" data-i="3" value="${iso}"></label>` + `<label>المكلف بالمهمة<textarea data-i="5" rows="2" placeholder="Enter لاسم آخر">${esc(r[5])}</textarea></label>` + pick(6,'مكان الإقامة',lists.places,'أخرى…') + pick(7,'عدد الساعات',HOURS,'كتابة يدوية…')
+  c.innerHTML = f(1,'المهمة') + `<label>من تاريخ (ميلادي)<input type="date" data-i="3" value="${iso}"></label><label>إلى تاريخ (للمهمة الممتدة)<input type="date" class="end" value="${endOf(r) !== iso ? endOf(r) : ''}"></label>` + `<label>المكلف بالمهمة<textarea data-i="5" rows="2" placeholder="Enter لاسم آخر">${esc(r[5])}</textarea></label>` + pick(6,'مكان الإقامة',lists.places,'أخرى…') + pick(7,'عدد الساعات',HOURS,'كتابة يدوية…')
     + f(8,'المستهدف') + `<div class="done"><input type="hidden" data-i="9" value="${esc(r[9])}"><button type="button" data-s="تم التنفيذ">✓ تم التنفيذ</button><button type="button" data-s="لم ينفذ">✗ لم ينفذ</button><input data-i="10" aria-label="سبب عدم التنفيذ" placeholder="السبب" value="${esc(r[10])}"></div>`
     + '<div class="foot"><div class="when"></div><button type="button" class="del">حذف المهمة</button></div>';
   const show = () => {
-    const d = dates(c.querySelector('[type=date]').value);
-    c.querySelector('.when').textContent = d[0] ? `${d[0]} — ${d[2]} — ${d[1]}` : '';
+    const from = c.querySelector('[data-i="3"]').value, to = c.querySelector('.end').value, d = dates(from), e = dates(to);
+    c.querySelector('.end').min = from;
+    const line = x => `${x[0]} — ${x[2]} — ${x[1]}`;
+    c.querySelector('.when').textContent = from && to && to < from ? '⚠ تاريخ النهاية قبل تاريخ البداية'
+      : from && to > from ? `من ${line(d)} إلى ${line(e)}` : d[0] ? line(d) : '';
     c.querySelectorAll('.oth').forEach(o => o.hidden = o.previousElementSibling.value !== OTHER);
   };
   if (members.length) {
@@ -493,9 +498,10 @@ function order() {
 }
 function collect() {
   return [...document.querySelectorAll('#rows .task')].filter(c => [...c.querySelectorAll('input,select,textarea')].some(x => x.value.trim())).map(c => {
-    const v = i => { const x = c.querySelector(`[data-i="${i}"]`).value; return (x === OTHER ? c.querySelector(`[data-i="${i}"] + .oth input`).value : x).trim(); }, iso = v(3), d = dates(iso);
+    const v = i => { const x = c.querySelector(`[data-i="${i}"]`).value; return (x === OTHER ? c.querySelector(`[data-i="${i}"] + .oth input`).value : x).trim(); }, to = c.querySelector('.end').value, iso = v(3) || to, d = dates(iso);
+    const long_ = to > iso, e = long_ ? dates(to) : null;
     // الميلادي يُحفظ بصيغة 2027-01-17 ليبقى قابلاً للتعديل
-    return [unit, v(1), d[0], iso, d[2], v(5), v(6), v(7), v(8), v(9), v(9) === 'لم ينفذ' ? v(10) : ''];
+    return [unit, v(1), long_ ? `${d[0]} – ${e[0]}` : d[0], long_ ? `${iso} إلى ${to}` : iso, long_ ? `${d[2]} إلى ${e[2]}` : d[2], v(5), v(6), v(7), v(8), v(9), v(9) === 'لم ينفذ' ? v(10) : ''];
   });
 }
 const memberList = () => `<select aria-label="أعضاء الوحدة" style="display:block;width:100%;margin-top:6px"><option value="">من أعضاء الوحدة…</option>${members.map((m, i) => `<option value="${i}">${esc(m[1])} — ${esc(m[2])}</option>`).join('')}</select>`;
@@ -530,7 +536,7 @@ function stats() {
   const today = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
   const count = rows => {
     const n = rows.length, done = rows.filter(r => r[9] === 'تم التنفيذ').length, not = rows.filter(r => r[9] === 'لم ينفذ');
-    const late = rows.filter(r => !r[9] && isoOf(r) && isoOf(r) < today);
+    const late = rows.filter(r => !r[9] && isoOf(r) && endOf(r) < today);
     return {n, done, not, late, rest: n - done - not.length, pc: n ? Math.round(done * 100 / n) : 0, pn: n ? not.length * 100 / n : 0};
   };
   const total = count(data.flatMap(x => x[1]));

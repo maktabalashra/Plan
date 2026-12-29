@@ -80,7 +80,7 @@ async function buildPdf() {
       if (UNITS.includes(t)) {
         // العنوان: خطة الوحدة من أول تاريخ إلى آخر تاريخ
         const tb = el.nextElementSibling && el.nextElementSibling.querySelector('table');
-        const ds = tb ? [...tb.rows].slice(1).flatMap(r => [...r.cells].map(c => c.textContent).filter(v => /^\d{4}-\d\d-\d\d$/.test(v))).sort() : [];
+        const ds = tb ? [...tb.rows].slice(1).flatMap(r => [...r.cells].map(c => c.textContent).filter(v => /^\d{4}-\d\d-\d\d( إلى \d{4}-\d\d-\d\d)?$/.test(v)).flatMap(v => v.match(/\d{4}-\d\d-\d\d/g))).sort() : [];
         t = `خطة ${t}` + (ds.length ? ` من ${dates(ds[0])[2]} إلى ${dates(ds[ds.length - 1])[2]}` : '');
       }
       let size = 36; font(size, true);
