@@ -152,8 +152,12 @@ td{white-space:pre-line}
 <div class="wrap">
 <div class="vision">رؤيتنا<b>إتقان القرآن الكريم وتعظيم أثره</b><span id="today"></span></div>
 <div id="cal"></div>
-<h2 class="grp-t">وحدات الإشراف</h2>
+<h2 class="grp-t">مكتب إشراف الداخل</h2>
 <div class="grid" id="units"></div>
+<h2 class="grp-t">مكتب إشراف الحوية</h2>
+<div class="grid" id="units-h"></div>
+<h2 class="grp-t">إدارة المكاتب</h2>
+<div class="grid" id="units-m"></div>
 <form id="login" class="card" style="max-width:420px;margin:30px auto" hidden>
   <h2 id="lt"></h2>
   <label for="em">الإيميل</label><input id="em" type="email" required autocomplete="username">
@@ -233,6 +237,11 @@ td{white-space:pre-line}
 const API_URL = 'https://script.google.com/macros/s/AKfycbzP4OFhWe9_drsTfHxH2NIoMKD3unKPUeqjcKEfMr57KZGN79NCgB0u2_qlQ3pLbeMy5w/exec';
 const BOSS = 'مديرة مكتب إشراف الداخل';
 const SEC = 'السكرتاريا';
+// رابط خادم الحوية: الصقي رابط الـ Web app بين العلامتين
+const URLS = {d: API_URL, h: ''};
+const OFFICES = {d: 'مكتب إشراف الداخل', h: 'مكتب إشراف الحوية'};
+const BOSSES = {d: BOSS, h: 'مديرة مكتب إشراف الحوية'};
+let office = 'd', tokens = {};
 const MGR = 'مديرة شؤون المكاتب';
 const UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات'];
 const HEAD = ['المهمة','اليوم','الميلادي','الهجري','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف'];
@@ -255,13 +264,13 @@ const now = dates(new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10));
 $('today').textContent = now[0] + '، ' + now[2] + ' — ' + now[1];
 function say(t) { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(timer); timer = setTimeout(() => $('msg').hidden = true, 3500); }
 let members = [];
-const HOME = [...document.querySelectorAll('.wrap>.vision, #cal, .wrap>.grp-t, #units')];
+const HOME = [...document.querySelectorAll('.wrap>.vision, #cal, .wrap>.grp-t, .wrap>.grid')];
 function view(v) {
   HOME.forEach(e => e.hidden = v !== 'home');
   ['login','plan','statsp'].forEach(i => $(i).hidden = i !== v);
   document.body.classList.toggle('home', v === 'home');
   document.querySelectorAll('.hsd [data-u]').forEach(a => a.hidden = !!token);
-  document.querySelectorAll('#units [data-u]').forEach(a => a.hidden = !!token && a.dataset.u !== unit);
+  document.querySelectorAll('.wrap>.grid [data-u]').forEach(a => a.hidden = !!token && (a.dataset.u !== unit || (unit !== MGR && a.dataset.o !== office)));
   const mine = document.querySelector('.hsd [data-plan]');
   mine.hidden = !token; document.querySelector('.hsd .acts').hidden = !token; mine.toggleAttribute('aria-current', v === 'plan');
 }
@@ -289,11 +298,16 @@ function setBusy(list) {
   if (found.length) say(found[0]);
 }
 const svg = (d, c) => `<svg ${c} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const ALL = UNITS.concat(BOSS, MGR, SEC);
-$('units').innerHTML = ALL.map((n, i) => `<button type="button" class="tile" data-u="${n}">${svg(ICONS[i], 'class="ico"')}<b>${n}</b></button>`).join('');
+const names = o => UNITS.concat(BOSSES[o], SEC);
+const icon = n => ICONS[n === MGR ? 7 : n === SEC ? 8 : UNITS.includes(n) ? UNITS.indexOf(n) : 6];
+const tile = o => n => `<button type="button" class="tile" data-u="${n}" data-o="${o}">${svg(icon(n), 'class="ico"')}<b>${n}</b></button>`;
+const link = o => n => `<a href="#" data-u="${n}" data-o="${o}">${svg(icon(n), '')}${n}</a>`;
+$('units').innerHTML = names('d').map(tile('d')).join('');
+$('units-h').innerHTML = names('h').map(tile('h')).join('');
+$('units-m').innerHTML = tile('d')(MGR);
 const side = document.createElement('aside');
 side.className = 'hsd';
-side.innerHTML = '<img class="logo" src="furqan-logo.png" alt="شعار جمعية فرقان"><nav><a href="#" data-home>' + svg('M3 11l9-8 9 8v10h-6v-6H9v6H3z', '') + 'الرئيسية</a><a href="#" data-plan hidden>' + svg(ICONS[3], '') + 'الخطط التشغيلية</a>' + ALL.map((n, i) => `<a href="#" data-u="${n}">${svg(ICONS[i], '')}${n}</a>`).join('') + '</nav>';
+side.innerHTML = '<img class="logo" src="furqan-logo.png" alt="شعار جمعية فرقان"><nav><a href="#" data-home>' + svg('M3 11l9-8 9 8v10h-6v-6H9v6H3z', '') + 'الرئيسية</a><a href="#" data-plan hidden>' + svg(ICONS[3], '') + 'الخطط التشغيلية</a>' + Object.keys(OFFICES).map(o => `<small data-u="">${OFFICES[o]}</small>` + names(o).map(link(o)).join('')).join('') + link('d')(MGR) + '</nav>';
 document.body.prepend(side);
 const acts = document.createElement('div');
 acts.className = 'acts'; acts.hidden = true;
@@ -301,14 +315,16 @@ acts.append($('ap'), $('mem'), $('inbox'), $('statb'), $('send'), $('sentb'), $(
 side.append(acts);
 document.body.classList.add('hsd-on');
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-u],[data-home],[data-plan]'); if (!el) return;
+  const el = e.target.closest('[data-u]:not(small),[data-home],[data-plan]'); if (!el) return;
   e.preventDefault();
   if (el.matches('[data-home]')) return home();
   if (token) return view('plan'); // داخلة مسبقاً: ترجع لخطتها
-  unit = el.dataset.u; $('lt').textContent = 'دخول ' + unit; $('login').reset(); view('login');
+  unit = el.dataset.u; office = el.dataset.o; tokens = {};
+  if (!URLS[office]) return say('مكتب الحوية لم يُربط بعد');
+  $('lt').textContent = 'دخول ' + unit + (unit === MGR ? '' : ' — ' + OFFICES[office]); $('login').reset(); view('login');
 });
 async function api(data) {
-  const r = await (await fetch(API_URL, {method:'POST', body:JSON.stringify(Object.assign({token}, data))})).json();
+  const r = await (await fetch(URLS[office], {method:'POST', body:JSON.stringify(Object.assign({token}, data))})).json();
   if (r.expired) { dirty = false; logout(); }
   if (r.error) throw new Error(r.error);
   return r;
@@ -317,12 +333,26 @@ const fail = e => say(e.message === 'Failed to fetch' ? 'تعذر الاتصال
 $('login').onsubmit = async e => {
   e.preventDefault(); $('go').disabled = true;
   $('go').textContent = 'جارٍ الدخول…';
-  try { const r = await api({action:'login', unit, email:$('em').value, password:$('pw').value}); token = r.token; localStorage.setItem('s', JSON.stringify({unit, token})); await open_(r.data); }
+  try { const r = await api({action:'login', unit, email:$('em').value, password:$('pw').value}); token = r.token; tokens = {[office]: token};
+    // مديرة شؤون المكاتب تدخل المكتبين بالإيميل وكلمة المرور نفسها
+    if (unit === MGR && URLS.h) try { office = 'h'; token = ''; tokens.h = (await api({action:'login', unit, email:$('em').value, password:$('pw').value})).token; }
+      catch (x) { say('تعذر دخول الحوية: ' + x.message); } finally { office = 'd'; token = tokens.d; }
+    remember(); await open_(r.data); }
   catch (x) { fail(x); }
   $('go').disabled = false; $('go').textContent = 'دخول';
 };
 // آخر نسخة محفوظة في الجهاز: تُعرض فوراً ثم تُحدَّث من الخادم
 let snap = null;
+const remember = () => localStorage.setItem('s', JSON.stringify({unit, token, office, tokens}));
+function officeTabs() {
+  let box = $('offices');
+  if (!box) { box = document.createElement('div'); box.id = 'offices'; box.className = 'key'; $('pt').after(box); }
+  box.innerHTML = unit === MGR && tokens.h ? Object.keys(OFFICES).map(o => `<button type="button" class="${o === office ? 'btn' : 'del'}" data-office="${o}">${OFFICES[o]}</button>`).join('') : '';
+  box.querySelectorAll('button').forEach(b => b.onclick = () => {
+    if (b.dataset.office === office) return;
+    office = b.dataset.office; token = tokens[office]; all = null; appr = []; snap = null; localStorage.removeItem('d'); remember(); restore();
+  });
+}
 function keep(part) {
   if (part) { if (!snap) return; Object.assign(snap, part); } 
   try { localStorage.setItem('d', JSON.stringify({token, res: snap})); } catch (e) { localStorage.removeItem('d'); }
@@ -337,7 +367,8 @@ async function open_(data, cached) {
   lists.exclusive = (res.lists && res.lists.exclusive) || []; busy = res.busy || [];
   pendingNote(res.draft, (res.appr || []).some(a => a[0] === unit));
   view('plan'); dirty = false;
-  $('pt').textContent = boss ? 'خطط جميع الوحدات' : 'خطة ' + unit;
+  $('pt').textContent = (boss ? 'خطط جميع الوحدات' : 'خطة ' + unit) + ' — ' + OFFICES[office];
+  officeTabs();
   $('add2').hidden = $('add').hidden = $('ap').hidden = $('mine').hidden = $('edit').hidden = boss;
   const low = $('add2').parentElement, high = document.querySelector('#plan .bar');
   $('add').hidden = true;
@@ -725,8 +756,14 @@ $('pform').onsubmit = async e => {
   if ($('pnew').value !== $('pnew2').value) return $('perr').textContent = 'كلمتا المرور غير متطابقتين';
   $('psave').disabled = true; $('perr').textContent = '';
   try {
-    const r = await api({action:'changePw', email:$('pem').value, old:$('pold').value, password:$('pnew').value});
-    if (!r.changed) throw new Error('لم تتغير، تأكدي من تحديث الخادم');
+    const here = office;
+    try {
+      for (const o of Object.keys(tokens)) {
+        office = o; token = tokens[o];
+        const r = await api({action:'changePw', email:$('pem').value, old:$('pold').value, password:$('pnew').value});
+        if (!r.changed) throw new Error('لم تتغير، تأكدي من تحديث الخادم');
+      }
+    } finally { office = here; token = tokens[here] || ''; }
     $('pdlg').close(); say('تم تغيير كلمة المرور');
   } catch (x) { $('perr').textContent = x.message; }
   $('psave').disabled = false;
@@ -735,15 +772,17 @@ async function logout() {
   if (dirty && token) { await save(); if (dirty) return say('لم تُحفظ آخر التعديلات، تأكدي من الإنترنت ثم أعيدي المحاولة'); }
   clearTimeout(later); all = null; appr = []; $('dlg').close(); $('ndlg').close(); $('pdlg').close(); $('mdlg').close(); members = []; $('from').value = $('to').value = '';
   // إبطال الجلسة في الخادم
-  if (token) fetch(API_URL, {method:'POST', keepalive:true, body:JSON.stringify({action:'logout', token})}).catch(() => {});
+  if (token) Object.entries(tokens).forEach(([o, t]) => fetch(URLS[o], {method:'POST', keepalive:true, body:JSON.stringify({action:'logout', token: t})}).catch(() => {}));
+  tokens = {};
   token = ''; snap = null; lock(false); localStorage.removeItem('s'); localStorage.removeItem('d'); document.querySelector('#plan .bar').hidden = false; home();
 }
 // ===== التطبيق والإشعارات =====
-const BASE_SW = 'sw.js?api=' + encodeURIComponent(API_URL);
+const BASE_SW = 'sw.js?' + Object.values(URLS).filter(Boolean).map(u => 'api=' + encodeURIComponent(u)).join('&');
 const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const BELL = 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4';
 const painted = on => $('bell').innerHTML = svg(BELL, 'class="bi"') + (on ? 'الإشعارات مفعلة' : 'تفعيل الإشعارات');
 async function subscribe() {
+  await navigator.serviceWorker.register(BASE_SW);
   const reg = await navigator.serviceWorker.ready;
   const {pub} = await api({action:'pushKey'});
   const key = Uint8Array.from(atob(pub.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -752,6 +791,7 @@ async function subscribe() {
   try { sub = await reg.pushManager.subscribe(opts); }
   catch (e) { const old = await reg.pushManager.getSubscription(); if (!old) throw e; await old.unsubscribe(); sub = await reg.pushManager.subscribe(opts); }
   await api({action:'pushSub', endpoint: sub.endpoint});
+  for (const [o, t] of Object.entries(tokens)) if (o !== office) await fetch(URLS[o], {method:'POST', body:JSON.stringify({action:'pushSub', endpoint: sub.endpoint, token: t})});
   localStorage.setItem('ps', pushMark());
   painted(true);
 }
@@ -841,7 +881,7 @@ async function restore() {
   }
 }
 try { const s = JSON.parse(localStorage.getItem('s')); if (s) {
-  unit = s.unit; token = s.token;
+  unit = s.unit; token = s.token; office = s.office || 'd'; tokens = s.tokens || {[office]: token};
   restore();
 } } catch (e) {}
 </script>

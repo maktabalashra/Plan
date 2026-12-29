@@ -1,10 +1,11 @@
 // يستقبل التنبيه ثم يجلب العنوان والنص من الخادم
-const API = new URL(location).searchParams.get('api');
+const APIS = new URL(location).searchParams.getAll('api');
 self.addEventListener('push', e => e.waitUntil((async () => {
   let items = [];
   try {
     const sub = await self.registration.pushManager.getSubscription();
-    items = (await (await fetch(API, {method: 'POST', body: JSON.stringify({action: 'pushFetch', endpoint: sub.endpoint})})).json()).items || [];
+    const get = async api => { try { return (await (await fetch(api, {method: 'POST', body: JSON.stringify({action: 'pushFetch', endpoint: sub.endpoint})})).json()).items || []; } catch (err) { return []; } };
+    items = (await Promise.all(APIS.map(get))).flat();
   } catch (err) {}
   // لا بد من إظهار تنبيه دائماً (شرط آبل)
   if (!items.length) items = [{title: 'لديكِ إشعار جديد', body: 'افتحي الموقع لعرض التفاصيل.'}];

@@ -3,6 +3,7 @@ var UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','و�
 var BOSS = 'مديرة مكتب إشراف الداخل';
 var SEC = 'السكرتاريا';
 var MGR = 'مديرة شؤون المكاتب';
+var OFFICE = 'مكتب إشراف الداخل';
 var HEAD = ['الوحدة','المهمة','اليوم','التاريخ الميلادي','التاريخ الهجري','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف'];
 
 // شغّلي هذه الدالة مرة واحدة من داخل المحرر
@@ -87,7 +88,7 @@ function doPost(e) {
       var lk = LockService.getScriptLock(); lk.waitLock(20000);
       try { sheet('الملاحظات').appendRow([to, Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd'), unit, safe(text), 'لا']); }
       finally { lk.releaseLock(); }
-      try { notify([to], 'ملاحظة واردة', 'وصلتكم ملاحظة من ' + (unit === MGR ? MGR : 'مكتب إشراف الداخل')); } catch (err) { console.error(err); }
+      try { notify([to], 'ملاحظة واردة', 'وصلتكم ملاحظة من ' + (unit === MGR ? MGR : OFFICE)); } catch (err) { console.error(err); }
       return out({ ok: true });
     }
     if (q.action === 'notes') return out({ notes: notes_().filter(function (n) { return n.to === unit; }).reverse() });
@@ -265,7 +266,7 @@ function notifyApproval(unit) {
   var to = users().getDataRange().getDisplayValues().slice(1)
     .filter(function (r) { return String(r[3]).trim() === 'نعم' && r[0].trim() !== unit; })
     .map(function (r) { return r[0].trim(); });
-  notify(to, 'خطة معتمدة', 'أرسلت ' + unit + ' خطتها بعد اعتمادها');
+  notify(to, 'خطة معتمدة', 'أرسلت ' + unit + ' (' + OFFICE + ') خطتها بعد اعتمادها');
 }
 function safe(v) { v = String(v || ''); return /^[=+\-@]/.test(v) ? "'" + v : v; }
 function write(s, unit, mine, n) {

@@ -1,0 +1,344 @@
+// الخطط التشغيلية للوحدات — ملف الخادم (Google Apps Script)
+var UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات'];
+var BOSS = 'مديرة مكتب إشراف الحوية';
+var SEC = 'السكرتاريا';
+var MGR = 'مديرة شؤون المكاتب';
+var OFFICE = 'مكتب إشراف الحوية';
+var HEAD = ['الوحدة','المهمة','اليوم','التاريخ الميلادي','التاريخ الهجري','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف'];
+
+// شغّلي هذه الدالة مرة واحدة من داخل المحرر
+function setup() {
+  sheet('القوائم'); sheet('المسودات'); sheet('الاعتمادات'); sheet('الملاحظات');
+  var ss = SpreadsheetApp.getActive();
+  if (!ss.getSheetByName('المستخدمين')) {
+    var u = ss.insertSheet('المستخدمين');
+    var rows = [['الوحدة','الإيميل','كلمة المرور']].concat(UNITS.concat(BOSS, MGR).map(function (n) { return [n,'','']; }));
+    u.getRange('A:C').setNumberFormat('@');
+    u.getRange(1,1,rows.length,3).setValues(rows);
+    u.setRightToLeft(true).setFrozenRows(1); u.setColumnWidths(1,3,220);
+  }
+  users(); listsSheet_(); heldSheet_();
+  if (!ss.getSheetByName('الخطط')) {
+    var p = ss.insertSheet('الخطط');
+    p.getRange('A:I').setNumberFormat('@');
+    p.getRange(1,1,1,HEAD.length).setValues([HEAD]);
+    p.setRightToLeft(true).setFrozenRows(1);
+  }
+}
+
+function doPost(e) {
+  try {
+    var q = JSON.parse(e.postData.contents), cache = CacheService.getScriptCache();
+    if (q.action === 'login') return out(login(q, cache));
+    if (q.action === 'pushFetch') return out(pushFetch_(q.endpoint));
+    var props = PropertiesService.getScriptProperties();
+    if (q.action === 'logout') { props.deleteProperty('t_' + q.token); cache.remove('t_' + q.token); return out({ ok: true }); }
+    // الجلسة محفوظة دائماً حتى تضغط المستخدمة «خروج»
+    var unit = props.getProperty('t_' + q.token) || cache.get('t_' + q.token);
+    if (!unit) return out({ error: 'انتهت الجلسة، سجلي الدخول من جديد', expired: true });
+    // تُكتب فقط للجلسات القديمة المحفوظة في الكاش: الكتابة في كل طلب تبطئ الخادم
+    if (!props.getProperty('t_' + q.token)) props.setProperty('t_' + q.token, unit);
+    if (q.action === 'changePw') return out(changePw_(q, unit, cache));
+    if (q.action === 'pushKey') return out({ pub: vapid_().pub });
+    if (q.action === 'pushSub') return out(pushSub_(q.endpoint, unit));
+    if (q.action === 'load') return out(load_(unit));
+    if (q.action === 'members') {
+      if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
+      var ml = LockService.getScriptLock(); ml.waitLock(20000);
+      try {
+        var old = membersOf_(unit);
+        var list = (q.members || []).map(function (m) {
+          var name = safe(String(m.name || '').trim()), title = safe(String(m.title || '').trim());
+          var was = old.filter(function (o) { return o[1] === name; })[0] || [];
+          return [unit, name, title, was[3] || '', was[4] || '', was[5] || ''];
+        }).filter(function (m) { return m[1]; });
+        write(membersSheet_(), unit, list, 6);
+      } finally { ml.releaseLock(); }
+      return out({ members: membersOf_(unit) });
+    }
+    if (q.action === 'note') {
+      var to = String(q.to || ''), text = String(q.text || '').trim().slice(0, 2000);
+      if (!seeAll(unit)) return out({ error: 'ليست لديك صلاحية إرسال الملاحظات' });
+      if (UNITS.indexOf(to) < 0 || to === unit || !text) return out({ error: 'اختاري الوحدة واكتبي الملاحظة' });
+      var lk = LockService.getScriptLock(); lk.waitLock(20000);
+      try { sheet('الملاحظات').appendRow([to, Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd'), unit, safe(text), 'لا']); }
+      finally { lk.releaseLock(); }
+      try { notify([to], 'ملاحظة واردة', 'وصلتكم ملاحظة من ' + (unit === MGR ? MGR : OFFICE)); } catch (err) { console.error(err); }
+      return out({ ok: true });
+    }
+    if (q.action === 'notes') return out({ notes: notes_().filter(function (n) { return n.to === unit; }).reverse() });
+    if (q.action === 'sent') {
+      if (!seeAll(unit)) return out({ error: 'ليست لديك صلاحية الاطلاع' });
+      return out({ notes: notes_().reverse() });
+    }
+    if (q.action === 'ack') {
+      var lk2 = LockService.getScriptLock(); lk2.waitLock(20000);
+      try {
+        var n = notes_().filter(function (x) { return x.id === Number(q.id) && x.to === unit; })[0];
+        if (!n) return out({ error: 'الملاحظة غير موجودة' });
+        var day = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd'), ns = sheet('الملاحظات');
+        ns.getRange(1, 6).setValue('تاريخ الاطلاع');
+        ns.getRange(n.id, 5).setValue('نعم');
+        ns.getRange(n.id, 6).setNumberFormat('@').setValue(day);
+      } finally { lk2.releaseLock(); }
+      return out({ seen: day });
+    }
+    if (q.action === 'save' || q.action === 'draft' || q.action === 'approve') {
+      if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
+      var lock = LockService.getScriptLock(); lock.waitLock(20000);
+      try {
+        var mine = q.rows.map(function (r) { return [unit].concat(r.slice(1, 11).map(safe)); });
+        var approved = false, pending = false, first = false;
+        var was = read(sheet('الاعتمادات')).some(function (r) { return r[0] === unit; });
+        if (q.action === 'draft') write(sheet('المسودات'), unit, mine, 11);
+        else {
+          var plain = function (rows) { return JSON.stringify(rows.map(function (r) { return r.slice(0, HEAD.length).map(function (v) { return String(v).replace(/^'/, ''); }); })); };
+          var changed = plain(read(sheet('الخطط')).filter(function (r) { return r[0] === unit; })) !== plain(mine);
+          var signs = [];
+          if (q.action === 'approve') {
+            var day = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd');
+            signs = (q.signs || []).map(function (x) {
+              var name = String(x.name || '').trim(), title = String(x.title || '').trim(), img = String(x.img || '');
+              if (!name || !title || img.length > 49000 || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(img)) throw new Error('بيانات التوقيع غير مكتملة');
+              return [unit, safe(name), safe(title), img, day, String(Math.min(220, Math.max(60, Number(x.size) || 110)))];
+            });
+            if (!mine.length || !signs.length) throw new Error('لا يمكن اعتماد خطة بدون مهام أو توقيع');
+          }
+          // لا يُعتمد مكان محجوز لوحدة أخرى في نفس التاريخ (الفحص داخل القفل فلا تسبق إحداهما الأخرى)
+          if (q.action === 'approve') {
+            var bad = clash_(mine, busy_(unit));
+            if (bad) throw new Error(bad);
+          }
+          // تعديل خطة معتمدة يبقى مسودة، وتظل النسخة المعتمدة ظاهرة حتى يُعاد الاعتماد
+          pending = was && changed && q.action === 'save';
+          first = !was && signs.length > 0;
+          if (pending) write(sheet('المسودات'), unit, mine, 11);
+          else {
+          var a = sheet('الاعتمادات');
+          // تُحدَّث الحجوزات قبل إلغاء الاعتماد وقبل الكتابة فوق الخطة القديمة
+          if (changed || signs.length) hold_(unit, mine, signs.length > 0);
+          if (!a.getRange(1,6).getValue()) a.getRange(1,6).setValue('حجم التوقيع');
+          // تُحفظ التواقيع قبل إلغاء الاعتماد حتى لا تُطلب من جديد
+          if (changed || signs.length) {
+            remember_(unit, signs.length ? signs : read(a).filter(function (r) { return r[0] === unit; }));
+            write(a, unit, [], 6);
+          }
+          sheet('الخطط').getRange(1,10,1,2).setValues([['الإنجاز','سبب عدم التنفيذ']]);
+          write(sheet('الخطط'), unit, mine, 11); write(sheet('المسودات'), unit, [], 11);
+          if (signs.length) write(a, unit, signs, 6);
+          approved = read(a).some(function (r) { return r[0] === unit; });
+          }
+          if (pending) approved = true;
+        }
+      } finally { lock.releaseLock(); }
+      if (first) try { notifyApproval(unit); } catch (err) { console.error(err); }
+      return out({ ok: true, approved: approved, pending: pending, busy: busy_(unit), members: q.action === 'approve' ? membersOf_(unit) : undefined });
+    }
+    return out({ error: 'طلب غير معروف' });
+  } catch (err) { return out({ error: 'تعذر تنفيذ الطلب: ' + err.message }); }
+}
+
+// كل بيانات الصفحة في رد واحد
+function load_(unit) {
+  var editor = UNITS.indexOf(unit) > -1;
+  var draft = !editor ? [] : read(sheet('المسودات')).filter(function (r) { return r[0] === unit; });
+  var saved = read(sheet('الخطط'));
+  var rows = draft.length ? draft : saved.filter(function (r) { return r[0] === unit; });
+  var appr = read(sheet('الاعتمادات')), all = seeAll(unit) ? saved : null;
+  // المديرة والسكرتاريا لا تصلهم إلا الخطط المعتمدة
+  if (!editor) {
+    var ok = appr.map(function (r) { return r[0]; });
+    if (all) all = all.filter(function (r) { return ok.indexOf(r[0]) > -1; });
+  }
+  if (!all) appr = appr.filter(function (r) { return r[0] === unit; });
+  return { busy: editor ? busy_(unit) : [], members: editor ? membersOf_(unit) : [], rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr,
+    viewer: seeAll(unit), unread: editor ? notes_().filter(function (n) { return n.to === unit && !n.seen; }).length : 0 };
+}
+
+function login(q, cache) {
+  var email = String(q.email || '').trim().toLowerCase(), key = 'f_' + q.unit + email;
+  var fails = Number(cache.get(key) || 0);
+  if (fails >= 5) return { error: 'محاولات كثيرة، انتظري ١٠ دقائق' };
+  var ok = userRows_().slice(1).some(function (r) {
+    return r[0].trim() === q.unit && email && r[1].trim().toLowerCase() === email && r[2] && r[2] === String(q.password);
+  });
+  if (!ok) { cache.put(key, String(fails + 1), 600); return { error: 'الإيميل أو كلمة المرور غير صحيحة' }; }
+  var token = Utilities.getUuid(); PropertiesService.getScriptProperties().setProperty('t_' + token, q.unit);
+  // تُرسل بيانات الصفحة مع الدخول فلا تحتاج طلباً ثانياً
+  return { token: token, data: load_(q.unit) };
+}
+// تغيير كلمة المرور: تُكتب في ورقة المستخدمين وتُنهى جلسات القسم في الأجهزة الأخرى
+function changePw_(q, unit, cache) {
+  var email = String(q.email || '').trim().toLowerCase(), pw = String(q.password || ''), key = 'f_' + unit + email;
+  var fails = Number(cache.get(key) || 0);
+  if (fails >= 5) return { error: 'محاولات كثيرة، انتظري ١٠ دقائق' };
+  if (pw.length < 4 || pw.charAt(0) === '=') return { error: 'كلمة المرور ٤ خانات على الأقل، ولا تبدأ بعلامة =' };
+  var s = users(), rows = s.getDataRange().getDisplayValues(), found = false;
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    if (r[0].trim() === unit && email && r[1].trim().toLowerCase() === email && r[2] && r[2] === String(q.old)) {
+      s.getRange(i + 1, 3).setNumberFormat('@').setValue(pw); found = true;
+    }
+  }
+  if (!found) { cache.put(key, String(fails + 1), 600); return { error: 'الإيميل أو كلمة المرور الحالية غير صحيحة' }; }
+  var props = PropertiesService.getScriptProperties(), all = props.getProperties();
+  Object.keys(all).forEach(function (k) { if (k.indexOf('t_') === 0 && k !== 't_' + q.token && all[k] === unit) props.deleteProperty(k); });
+  return { changed: true };
+}
+function membersSheet_() {
+  var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('الأعضاء');
+  if (s) return s;
+  s = ss.insertSheet('الأعضاء');
+  s.getRange(1,1,1,6).setValues([['الوحدة','الاسم','المسمى الوظيفي','التوقيع','حجم التوقيع','آخر من اعتمد']]);
+  s.setRightToLeft(true).setFrozenRows(1);
+  return s;
+}
+function membersOf_(unit) { return read(membersSheet_()).filter(function (r) { return r[0] === unit; }); }
+// signs: الوحدة، الاسم، المسمى، التوقيع، التاريخ، الحجم
+function remember_(unit, signs) {
+  if (!signs.length) return;
+  var list = membersOf_(unit);
+  list.forEach(function (m) { m[5] = ''; });
+  signs.forEach(function (x) {
+    var m = list.filter(function (o) { return o[1] === String(x[1]).replace(/^'/, ''); })[0];
+    if (!m) list.push(m = [unit, x[1]]);
+    m[2] = x[2]; m[3] = x[3]; m[4] = x[5]; m[5] = 'نعم';
+  });
+  write(membersSheet_(), unit, list, 6);
+}
+// ورقة المستخدمين: تضيف عمود الصلاحية وصف السكرتاريا مرة واحدة
+function users() {
+  var s = SpreadsheetApp.getActive().getSheetByName('المستخدمين');
+  if (s.getRange(1,4).getValue()) return addMgr_(s);
+  var names = s.getDataRange().getDisplayValues().map(function (r) { return r[0].trim(); });
+  if (names.indexOf(SEC) < 0) { s.appendRow([SEC,'','']); names.push(SEC); }
+  s.getRange(1,4).setValue('الاطلاع على كل الخطط');
+  s.getRange(2,4,s.getMaxRows() - 1,1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['نعم','لا'], true).build());
+  names.forEach(function (n, i) { if (n === BOSS || n === SEC) s.getRange(i + 1,4).setValue('نعم'); });
+  s.setColumnWidth(4,180);
+  return addMgr_(s);
+}
+// تضيف صف مديرة شؤون المكاتب مرة واحدة، بنفس صلاحية الاطلاع
+function addMgr_(s) {
+  var found = s.getDataRange().getDisplayValues().some(function (r) { return r[0].trim() === MGR; });
+  if (!found) { s.appendRow([MGR,'','']); s.getRange(s.getLastRow(),4).setValue('نعم'); }
+  return s;
+}
+// ورقة المستخدمين تُقرأ مرة واحدة في الطلب
+var USERS_ = null;
+function userRows_() { return USERS_ || (USERS_ = users().getDataRange().getDisplayValues()); }
+function seeAll(unit) {
+  return userRows_().slice(1).some(function (r) { return r[0].trim() === unit && String(r[3]).trim() === 'نعم'; });
+}
+function read(s) { return s.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; }); }
+// إشعار من لديهن صلاحية الاطلاع. المفاتيح في: Project Settings ← Script Properties
+function notes_() {
+  return sheet('الملاحظات').getDataRange().getDisplayValues()
+    .map(function (r, i) { return { id: i + 1, to: r[0], date: r[1], from: r[2], text: r[3], seen: r[5] || '' }; })
+    .slice(1).filter(function (n) { return n.to; });
+}
+function notifyApproval(unit) {
+  var to = users().getDataRange().getDisplayValues().slice(1)
+    .filter(function (r) { return String(r[3]).trim() === 'نعم' && r[0].trim() !== unit; })
+    .map(function (r) { return r[0].trim(); });
+  notify(to, 'خطة معتمدة', 'أرسلت ' + unit + ' (' + OFFICE + ') خطتها بعد اعتمادها');
+}
+function safe(v) { v = String(v || ''); return /^[=+\-@]/.test(v) ? "'" + v : v; }
+function write(s, unit, mine, n) {
+  n = n || HEAD.length;
+  var rows = read(s);
+  // لا تُكتب الورقة إن لم يتغير شيء في صفوف الوحدة
+  var key = function (list) { return JSON.stringify(list.map(function (r) { var a = []; for (var i = 0; i < n; i++) a.push(String(r[i] || '').replace(/^'/, '')); return a; })); };
+  if (key(rows.filter(function (r) { return r[0] === unit; })) === key(mine)) return;
+  var all = rows.filter(function (r) { return r[0] !== unit; }).concat(mine).map(function (r) {
+    var row = r.slice(0, n); while (row.length < n) row.push(''); return row;
+  });
+  if (all.length) s.getRange(2,1,all.length,n).setNumberFormat('@').setValues(all);
+  var extra = s.getLastRow() - 1 - all.length;
+  if (extra > 0) s.getRange(all.length + 2, 1, extra, n).clearContent();
+}
+// تُنشئ الورقة تلقائياً إن لم تكن موجودة
+function sheet(name) {
+  var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName(name);
+  if (s) return s;
+  s = ss.insertSheet(name);
+  var rows = [name === 'الملاحظات' ? ['الوحدة','التاريخ','من','الملاحظة','مقروءة'] : name === 'الاعتمادات' ? ['الوحدة','الاسم','المسمى الوظيفي','التوقيع','تاريخ الاعتماد','حجم التوقيع'] : HEAD];
+  if (name === 'القوائم') {
+    var places = ['المكتب','مكتب إشراف الحوية','عن بعد','زيارة ميدانية في المراكز','مقر مؤسسة الإخلاص'];
+    rows = [['مكان الإقامة']].concat(places.map(function (p) { return [p]; }));
+  }
+  s.getRange(1,1,s.getMaxRows(),rows[0].length).setNumberFormat('@');
+  s.getRange(1,1,rows.length,rows[0].length).setValues(rows);
+  s.setRightToLeft(true).setFrozenRows(1);
+  return s;
+}
+var EXCL = 'لا يتكرر بنفس التاريخ';
+// ورقة «القوائم»: تضيف عمود (نعم/لا) بجانب الأماكن مرة واحدة
+function listsSheet_() {
+  var s = sheet('القوائم'), last = Math.max(1, s.getLastColumn());
+  if (s.getRange(1,1,1,last).getDisplayValues()[0].indexOf(EXCL) > -1) return s;
+  var col = last + 1;
+  s.getRange(1, col).setValue(EXCL);
+  s.getRange(2, col, s.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['نعم','لا'], true).build());
+  s.setColumnWidth(col, 190);
+  return s;
+}
+// القوائم تُقرأ مرة واحدة في الطلب
+var LISTS_ = null;
+function lists() {
+  if (LISTS_) return LISTS_;
+  var v = listsSheet_().getDataRange().getDisplayValues(), col = v[0].indexOf(EXCL);
+  var rows = v.slice(1).filter(function (r) { return String(r[0]).trim(); });
+  var name = function (r) { return String(r[0]).trim(); };
+  return LISTS_ = { places: rows.map(name), exclusive: rows.filter(function (r) { return String(r[col]).trim() === 'نعم'; }).map(name) };
+}
+// ===== حجز الأماكن =====
+// توحيد الكتابة: «قاعة التدريب» و«قاعه التدريب» مكان واحد
+function norm_(v) {
+  return String(v || '').replace(/^'/, '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+}
+function span_(v) { var d = String(v).match(/\d{4}-\d\d-\d\d/g); return d ? [d[0], d[d.length - 1]] : null; }
+// ورقة «الحجوزات»: تحفظ حجز الوحدة إذا عدّلت خطتها المعتمدة ولم تغيّر المكان أو التاريخ
+function heldSheet_() {
+  var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('الحجوزات');
+  if (s) return s;
+  s = ss.insertSheet('الحجوزات');
+  s.getRange(1,1,1,3).setValues([['الوحدة','التاريخ','المكان']]);
+  s.setRightToLeft(true).setFrozenRows(1);
+  return s;
+}
+// mine صفوف الخطة الجديدة: الوحدة، المهمة، اليوم، التاريخ، الهجري، المكلف، المكان...
+function hold_(unit, mine, approving) {
+  var own = function (r) { return r[0] === unit; };
+  var key = function (date, place) { return String(date).replace(/^'/, '') + '|' + norm_(place); };
+  var keep = [];
+  // عند الاعتماد تكفي الخطة المعتمدة نفسها
+  if (!approving) {
+    var prev = read(sheet('الاعتمادات')).some(own)
+      ? read(sheet('الخطط')).filter(own).map(function (r) { return [unit, r[3], r[6]]; })
+      : read(heldSheet_()).filter(own);
+    var now = mine.map(function (r) { return key(r[3], r[6]); });
+    keep = prev.filter(function (r) { return span_(r[1]) && norm_(r[2]) && now.indexOf(key(r[1], r[2])) > -1; });
+  }
+  write(heldSheet_(), unit, keep, 3);
+}
+// ما حجزته الوحدات الأخرى من الأماكن المحددة: خططها المعتمدة + الحجوزات المحفوظة
+function busy_(unit) {
+  var excl = lists().exclusive.map(norm_);
+  if (!excl.length) return [];
+  var ok = read(sheet('الاعتمادات')).map(function (r) { return r[0]; });
+  var booked = read(sheet('الخطط')).filter(function (r) { return ok.indexOf(r[0]) > -1; })
+    .map(function (r) { return [r[0], r[3], r[6]]; }).concat(read(heldSheet_()));
+  return booked.filter(function (r) { return r[0] !== unit && span_(r[1]) && excl.indexOf(norm_(r[2])) > -1; })
+    .map(function (r) { var d = span_(r[1]); return { unit: r[0], from: d[0], to: d[1], place: r[2] }; });
+}
+function clash_(mine, busy) {
+  for (var i = 0; i < mine.length; i++) {
+    var d = span_(mine[i][3]), place = norm_(mine[i][6]);
+    if (!d) continue;
+    var b = busy.filter(function (x) { return norm_(x.place) === place && x.from <= d[1] && d[0] <= x.to; })[0];
+    if (b) return 'المكان «' + b.place + '» غير متاح بتاريخ ' + (b.from > d[0] ? b.from : d[0]) + '، حجزته ' + b.unit;
+  }
+  return '';
+}
+function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
