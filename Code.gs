@@ -112,7 +112,8 @@ function doPost(e) {
       var lock = LockService.getScriptLock(); lock.waitLock(20000);
       try {
         var mine = q.rows.map(function (r) { return [unit].concat(r.slice(1, 11).map(safe)); });
-        var approved = false;
+        var approved = false, pending = false, first = false;
+        var was = read(sheet('الاعتمادات')).some(function (r) { return r[0] === unit; });
         if (q.action === 'draft') write(sheet('المسودات'), unit, mine, 11);
         else {
           var plain = function (rows) { return JSON.stringify(rows.map(function (r) { return r.slice(0, HEAD.length).map(function (v) { return String(v).replace(/^'/, ''); }); })); };
@@ -132,7 +133,11 @@ function doPost(e) {
             var bad = clash_(mine, busy_(unit));
             if (bad) throw new Error(bad);
           }
-          // أي تعديل على الخطة يلغي اعتمادها السابق
+          // تعديل خطة معتمدة يبقى مسودة، وتظل النسخة المعتمدة ظاهرة حتى يُعاد الاعتماد
+          pending = was && changed && q.action === 'save';
+          first = !was && signs.length > 0;
+          if (pending) write(sheet('المسودات'), unit, mine, 11);
+          else {
           var a = sheet('الاعتمادات');
           // تُحدَّث الحجوزات قبل إلغاء الاعتماد وقبل الكتابة فوق الخطة القديمة
           if (changed || signs.length) hold_(unit, mine, signs.length > 0);
@@ -146,10 +151,12 @@ function doPost(e) {
           write(sheet('الخطط'), unit, mine, 11); write(sheet('المسودات'), unit, [], 11);
           if (signs.length) write(a, unit, signs, 6);
           approved = read(a).some(function (r) { return r[0] === unit; });
+          }
+          if (pending) approved = true;
         }
       } finally { lock.releaseLock(); }
-      if (q.action === 'approve') try { notifyApproval(unit); } catch (err) { console.error(err); }
-      return out({ ok: true, approved: approved, busy: busy_(unit), members: q.action === 'approve' ? membersOf_(unit) : undefined });
+      if (first) try { notifyApproval(unit); } catch (err) { console.error(err); }
+      return out({ ok: true, approved: approved, pending: pending, busy: busy_(unit), members: q.action === 'approve' ? membersOf_(unit) : undefined });
     }
     return out({ error: 'طلب غير معروف' });
   } catch (err) { return out({ error: 'تعذر تنفيذ الطلب: ' + err.message }); }
