@@ -44,7 +44,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 /* الجدول بنفس شكل جدول مديرة مكتب إشراف الداخل */
 .cell{display:none}
 #edit.tbl{overflow-x:auto;margin-bottom:18px}
-#edit.tbl .thead,#edit.tbl .task{display:grid;grid-template-columns:minmax(170px,2fr) 70px 136px minmax(100px,1fr) minmax(130px,1.3fr) minmax(130px,1.1fr) minmax(105px,.8fr) minmax(140px,1.3fr) 76px 34px;min-width:1080px;gap:0;padding:0;margin:0;background:#fff;font-size:13px;text-align:center;border:0;border-radius:0;border-inline-start:1px solid var(--line)}
+#edit.tbl .thead,#edit.tbl .task{display:grid;grid-template-columns:minmax(160px,2fr) 66px 128px 128px minmax(130px,1.3fr) minmax(105px,1.1fr) 80px minmax(115px,1.2fr) 76px 30px;min-width:1080px;gap:0;padding:0;margin:0;background:#fff;font-size:13px;text-align:center;border:0;border-radius:0;border-inline-start:1px solid var(--line)}
 #edit.tbl .thead{background:var(--primary);color:#fff;font-weight:700}
 #edit.tbl .thead span,#edit.tbl .task>label,#edit.tbl .task>.done,#edit.tbl .cell,#edit.tbl .del{border:0;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}
 #edit.tbl .thead span{padding:7px}
@@ -64,7 +64,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 #edit.tbl .task:not(.has-end):not(:focus-within)>:nth-child(3){display:none}
 #edit.tbl .task input,#edit.tbl .task select,#edit.tbl .task textarea{width:100%;height:30px;min-height:30px;margin:0;padding:2px 4px;font-size:13px;text-align:center;text-align-last:center;border:1px solid transparent;border-radius:4px;background-color:transparent}
 #edit.tbl .task select{appearance:none}
-#edit.tbl .task textarea{field-sizing:content;height:auto;resize:none}
+#edit.tbl .task textarea{resize:none;overflow:hidden;line-height:1.6}
 #edit.tbl .task input:focus,#edit.tbl .task select:focus,#edit.tbl .task textarea:focus{border-color:var(--primary);background-color:#fff}
 #edit.tbl .task:not(:focus-within) textarea+select{display:none!important}
 #edit.tbl .task>.done{display:grid;grid-template-columns:28px 28px;gap:4px;justify-content:center;align-content:center}
@@ -78,6 +78,14 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 #edit.tbl .del[data-sure]{background:var(--primary);color:#fff}#edit.tbl .del[data-sure]::before{content:"حذف؟";font-size:11px}
 #edit.tbl .when{display:none}
 #edit.tbl .when.bad{display:block;grid-column:1/-1;grid-row:3;margin:0;padding:4px;font-size:12px;border-bottom:1px solid var(--line)}
+/* التاريخ والقوائم: يظهر النص كاملاً، والخانة الأصلية شفافة فوقه */
+#edit.tbl .task>label[data-ar]:not(.custom){position:relative;cursor:pointer}
+#edit.tbl .task>label[data-ar]:not(.custom)::after{content:attr(data-ar);font-weight:400;font-size:13px;line-height:1.7;padding:2px}
+#edit.tbl .task>label[data-ar]:not(.custom)>input,#edit.tbl .task>label[data-ar]:not(.custom)>select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#edit.tbl .task>label[data-ar]:focus-within{outline:2px solid var(--primary);outline-offset:-2px}
+#edit.tbl .task.has-end>:nth-child(2),#edit.tbl .task:focus-within>:nth-child(2){border-bottom:0;justify-content:flex-end}
+#edit.tbl .task.has-end>:nth-child(3),#edit.tbl .task:focus-within>:nth-child(3){justify-content:flex-start}
+#edit.tbl .task.has-end>label:nth-child(2),#edit.tbl .task:focus-within>label:nth-child(2){grid-row:1}
 #state{align-self:center;color:var(--primary);font-weight:700}
 #filter{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0 14px}
 #filter label{margin:0;flex:1 1 170px}
@@ -124,7 +132,7 @@ td{white-space:pre-line}
 #dlg{width:min(560px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;margin:4vh auto auto;overscroll-behavior:contain}
 #dlg fieldset{border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:10px}
 #dlg input{width:100%;margin:4px 0 8px}
-#dlg canvas{width:100%;background:#fff;border:2px dashed var(--line);border-radius:10px;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#dlg canvas{display:block;max-width:100%;max-height:45vh;margin:auto;background:#fff;border:2px dashed var(--line);border-radius:10px;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #ndlg{width:min(520px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;margin:auto}
 #ndlg select,#ndlg textarea{width:100%;margin:4px 0 10px;font:inherit}
 .nt{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;white-space:pre-wrap}
@@ -388,20 +396,22 @@ function openApprove() {
 }
 function addSigner(name, title, img, size) {
   const f = document.createElement('fieldset');
-  f.innerHTML = `<label>الاسم<input class="n" value="${esc(name)}"></label><label>المسمى الوظيفي<input class="t" value="${esc(title)}"></label><p>وقّعي داخل المربع، أو ارفعي صورة التوقيع</p><canvas width="600" height="${innerWidth < 600 ? 340 : 220}"></canvas><input type="file" accept="image/*" aria-label="رفع صورة التوقيع"><button type="button" class="del">مسح التوقيع</button> <button type="button" class="del">حذف الاسم</button><label>حجم التوقيع<input type="range" class="s" min="60" max="220" step="10" value="${Number(size) || 110}"></label><img class="pv" alt="معاينة حجم التوقيع" hidden>`;
+  f.innerHTML = `<label>الاسم<input class="n" value="${esc(name)}"></label><label>المسمى الوظيفي<input class="t" value="${esc(title)}"></label><p>وقّعي داخل المربع، أو ارفعي صورة التوقيع</p><canvas width="1200" height="${innerWidth < 600 ? 680 : 440}"></canvas><input type="file" accept="image/*" aria-label="رفع صورة التوقيع"><button type="button" class="del">مسح التوقيع</button> <button type="button" class="del">حذف الاسم</button><label>حجم التوقيع<input type="range" class="s" min="60" max="220" step="10" value="${Number(size) || 110}"></label><img class="pv" alt="معاينة حجم التوقيع" hidden>`;
   const pv = f.querySelector('.pv'), range = f.querySelector('.s');
   const preview = () => { pv.hidden = !c.dataset.signed; if (!pv.hidden) pv.src = trim(c).toDataURL(); pv.style.height = range.value + 'px'; };
   range.oninput = preview;
   const c = f.querySelector('canvas'), x = c.getContext('2d'), [clear, remove] = f.querySelectorAll('.del');
-  const reset = () => { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); delete c.dataset.signed; preview(); };
-  const picture = src => { const i = new Image(); i.onload = () => { reset(); const k = Math.min(c.width / i.width, c.height / i.height); x.drawImage(i, (c.width - i.width * k) / 2, (c.height - i.height * k) / 2, i.width * k, i.height * k); c.dataset.signed = 1; preview(); }; i.onerror = () => say('تعذر قراءة الصورة'); i.src = src; };
+  const W = c.width, H = c.height;
+  const reset = () => { c.width = W; c.height = H; delete c.src; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); delete c.dataset.signed; preview(); };
+  // الصورة المرفقة تحتفظ بدقتها: المربع يأخذ أبعادها بدل تصغيرها إلى أبعاده
+  const picture = src => { const i = new Image(); i.onload = () => { reset(); const k = Math.min(1, 1200 / i.width, 900 / i.height); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); c.dataset.signed = 1; c.src = src; preview(); }; i.onerror = () => say('تعذر قراءة الصورة'); i.src = src; };
   const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
   // خط منحني بين النقاط حتى يكون التوقيع ناعماً، والمعاينة تتأخر قليلاً حتى لا تقطع الكتابة
   let pen = null, last, mid, wait;
   c.onpointerdown = e => {
     if (pen !== null) return;
     e.preventDefault(); clearTimeout(wait); pen = e.pointerId; c.setPointerCapture(pen);
-    x.lineWidth = 4 * Math.max(1, c.width / c.getBoundingClientRect().width / 1.6); x.lineCap = x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = f.dataset.ink || '#111111';
+    delete c.src; x.lineWidth = Math.max(4, 3.2 * c.width / c.getBoundingClientRect().width); x.lineCap = x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = f.dataset.ink || '#111111';
     last = mid = at(e); x.beginPath(); x.arc(...last, x.lineWidth / 2, 0, 7); x.fill();
   };
   c.onpointermove = e => {
@@ -438,8 +448,8 @@ function addSigner(name, title, img, size) {
 }
 async function approve() {
   const list = [...$('signers').children].map(f => {
-    const c = trim(f.querySelector('canvas')), signed = f.querySelector('canvas').dataset.signed, png = c.toDataURL();
-    return {name: f.querySelector('.n').value.trim(), title: f.querySelector('.t').value.trim(), size: f.querySelector('.s').value, img: !signed ? '' : png.length < 45000 ? png : c.toDataURL('image/jpeg', .7)};
+    const box = f.querySelector('canvas'), signed = box.dataset.signed;
+    return {name: f.querySelector('.n').value.trim(), title: f.querySelector('.t').value.trim(), size: f.querySelector('.s').value, img: !signed ? '' : encode(box)};
   });
   if (list.some(s => !s.name || !s.title || !s.img)) return $('derr').textContent = 'أكملي الاسم والمسمى والتوقيع لكل اسم';
   $('ok').disabled = true; $('derr').textContent = '';
@@ -454,6 +464,18 @@ async function approve() {
     status(); render(); $('dlg').close();
   } catch (e) { $('derr').textContent = e.message; if (dirty) changed(); }
   $('ok').disabled = false;
+}
+// أوضح صورة تتسع لها خلية قوقل شيت (أقل من ٤٥ ألف حرف)
+function encode(box) {
+  // توقيع محفوظ لم يتغير: يُرسل كما هو حتى لا تضعف دقته مع كل اعتماد
+  if (box.src && /^data:image\/(png|jpeg);base64,/.test(box.src) && box.src.length < 45000) return box.src;
+  const t = trim(box), png = t.toDataURL();
+  if (png.length < 45000) return png;
+  for (let k = 1; ; k *= .9) {
+    const o = document.createElement('canvas'); o.width = Math.round(t.width * k); o.height = Math.round(t.height * k);
+    const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, o.width, o.height);
+    for (const q of [.92, .82]) { const d = o.toDataURL('image/jpeg', q); if (d.length < 45000) return d; }
+  }
 }
 // يقص الفراغ الأبيض حول التوقيع حتى يظهر بحجمه الحقيقي
 function trim(c) {
@@ -491,7 +513,7 @@ function addTask(r) {
   if (!$('rows')) $('edit').innerHTML = '<div class="thead" aria-hidden="true">' + ['المهمة','اليوم','الميلادي','الهجري','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف','الإنجاز',''].map(h => `<span>${h}</span>`).join('') + '</div><div id="rows"></div>';
   const c = document.createElement('div');
   c.className = 'task';
-  const f = (i, label, cls) => `<label class="${cls || ''}">${label}<input data-i="${i}" value="${esc(r[i])}"></label>`;
+  const f = (i, label) => `<label>${label}<textarea data-i="${i}" rows="1">${esc(r[i])}</textarea></label>`;
   // القيمة المحفوظة التي ليست في القائمة تبقى ظاهرة
   const pick = (i, label, items, other) => {
     const v = String(r[i] || ''), all = v && !items.includes(v) ? items.concat(v) : items;
@@ -513,6 +535,13 @@ function addTask(r) {
     c.querySelector('.when').innerHTML = from && to && to < from ? '⚠ تاريخ النهاية قبل تاريخ البداية'
       : from && to > from ? `من ${line(d)} إلى ${line(e)}` : d[0] ? line(d) : '';
     c.querySelectorAll('.oth').forEach(o => o.hidden = o.previousElementSibling.value !== OTHER);
+    // نص خانات الجدول: يلتف كاملاً ولا يتداخل، والتاريخ بأرقام عربية
+    const ar = v => dates(v)[1].replace(/\s*م$/, '');
+    const label = i => c.querySelector(`[data-i="${i}"]`).parentElement;
+    label(3).dataset.ar = from ? (to > from ? 'من ' : '') + ar(from) : 'اختاري التاريخ';
+    c.querySelector('.end').parentElement.dataset.ar = to ? 'إلى ' + ar(to) : 'إلى…';
+    [6, 7].forEach(i => { const v = c.querySelector(`[data-i="${i}"]`).value; label(i).dataset.ar = v === OTHER ? '' : arNum(v) || 'اختاري'; label(i).classList.toggle('custom', v === OTHER); });
+    fit(c);
   };
   if (members.length) {
     const who = c.querySelector('[data-i="5"]');
@@ -533,7 +562,10 @@ function addTask(r) {
   c.querySelector('[data-i="3"]').addEventListener('input', () => pending = c);
   c.querySelector('.del').onclick = e => { const b = e.target; if (b.dataset.sure) { c.remove(); changed(0); } else { b.dataset.sure = 1; b.textContent = 'تأكيد الحذف'; } };
   show(); $('rows').appendChild(c);
-  if (isNew) c.querySelector('input').focus();
+  fit(c);
+  c.querySelectorAll('[type=date]').forEach(i => i.onclick = () => { if ($('edit').classList.contains('tbl') && i.showPicker) try { i.showPicker(); } catch (e) {} });
+  c.querySelectorAll('[data-i="1"],[data-i="8"]').forEach(t => t.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); });
+  if (isNew) c.querySelector('[data-i="1"]').focus();
 }
 // ترتيب المهام حسب التاريخ (الأقدم أولاً، وغير المؤرخة في الآخر)
 const byDate = (a, b) => (a || '9999').localeCompare(b || '9999');
@@ -576,11 +608,16 @@ function settle(e) {
 }
 document.addEventListener('focusin', settle);
 document.addEventListener('click', settle);
+// يطول المربع بقدر نصه
+function fit(box) {
+  box.querySelectorAll('textarea').forEach(t => { t.style.height = ''; if ($('edit').classList.contains('tbl') && t.scrollHeight) t.style.height = t.scrollHeight + 'px'; });
+}
 // طريقتان للكتابة: بطاقات أو جدول، بالبيانات نفسها
 function setView(v) {
   v = v === 'tbl' ? 'tbl' : 'cards';
   localStorage.setItem('view', v);
   $('edit').classList.toggle('tbl', v === 'tbl');
+  fit($('edit'));
   $('views').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
 }
 function collect() {
