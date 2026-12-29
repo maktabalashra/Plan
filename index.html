@@ -87,9 +87,10 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 #edit.tbl .task.has-end>:nth-child(3),#edit.tbl .task:focus-within>:nth-child(3){justify-content:flex-start}
 #edit.tbl .task.has-end>label:nth-child(2),#edit.tbl .task:focus-within>label:nth-child(2){grid-row:1}
 #edit.tbl .task>.cell{white-space:pre;line-height:2.4;align-items:center}
-#state{min-height:1.6em}
 #views{margin-top:6px}
-#state{align-self:center;color:var(--primary);font-weight:700}
+/* حالة الحفظ: بطاقة صغيرة في الزاوية لا تغطي الشاشة ولا تمنع الضغط */
+#state{position:fixed;bottom:14px;left:14px;z-index:40;background:#fff;color:var(--primary);border:1px solid var(--line);border-radius:20px;padding:5px 14px;font-size:13px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.12);pointer-events:none}
+#state:empty{display:none}
 #filter{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0 14px}
 #filter label{margin:0;flex:1 1 170px}
 #note{color:var(--primary);font-weight:700;margin-bottom:10px}
@@ -649,14 +650,14 @@ function openMembers() {
 async function saveMembers() {
   const list = [...$('mlist').children].map(d => ({name: d.querySelector('.mn').value.trim(), title: d.querySelector('.mt').value.trim()})).filter(m => m.name || m.title);
   if (list.some(m => !m.name || !m.title)) return $('merr').textContent = 'أكملي الاسم والمسمى لكل عضوة';
-  $('msave').disabled = true;
+  $('msave').disabled = true; $('state').textContent = 'جارٍ الحفظ…';
   try {
     const r = await api({action:'members', members: list});
     if (!r.members) throw new Error('لم يتم الحفظ، تأكدي من تحديث الخادم');
-    members = r.members; keep({members}); $('mdlg').close();
+    members = r.members; keep({members}); $('mdlg').close(); $('state').textContent = 'تم الحفظ ✓';
     // تحديث القوائم المنسدلة في المهام
     const rows = collect(); if (rows.length) { $('edit').innerHTML = ''; rows.forEach(addTask); }
-  } catch (e) { $('merr').textContent = e.message; }
+  } catch (e) { $('state').textContent = ''; $('merr').textContent = e.message; }
   $('msave').disabled = false;
 }
 const num = n => n.toLocaleString('ar-SA-u-nu-arab', {useGrouping: false});
@@ -774,6 +775,9 @@ async function sendNote() {
   catch (e) { alert(e.message); }
   $('nsend').disabled = false;
 }
+// عبارة النجاح تختفي وحدها، ورسائل التعذر تبقى
+let stateT;
+new MutationObserver(() => { clearTimeout(stateT); if ($('state').textContent.includes('✓')) stateT = setTimeout(() => $('state').textContent = '', 2500); }).observe($('state'), {childList: true});
 window.onbeforeunload = () => dirty || undefined;
 async function restore() {
   let c = null;
