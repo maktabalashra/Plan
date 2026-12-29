@@ -63,21 +63,26 @@ async function buildPdf() {
     room(160); row(rows[0], true); rows.slice(1).forEach(r => row(r, false)); y += 40;
   }
   async function signs_(el) {
-    let x = R, tallest = 0;
-    for (const s of el.querySelectorAll('.sig')) {
-      const img = s.querySelector('img'), pic = await loadImg(img.src), w = 460;
-      const k = Math.min((parseInt(img.style.height) || 110) * 1.6 / pic.height, (w - 30) / pic.width), ph = pic.height * k;
-      const h = ph + 150;
-      if (x - w < L) { x = R; y += tallest + 20; tallest = 0; }
-      if (room(h)) { x = R; tallest = 0; }
-      const mid = x - w / 2, after = [...s.childNodes];
-      font(32, true); text(s.querySelector('b').textContent, mid, y + 25);
-      font(28); text(after[2] ? after[2].textContent : '', mid, y + 65);
-      g.drawImage(pic, mid - pic.width * k / 2, y + 90, pic.width * k, ph);
-      text(s.lastChild.textContent, mid, y + 115 + ph);
-      x -= w + 20; tallest = Math.max(tallest, h);
+    const all = [...el.querySelectorAll('.sig')], w = 460;
+    // اسمان في كل صف: الأول في أقصى اليمين والثاني في أقصى اليسار
+    for (let i = 0; i < all.length; i += 2) {
+      const pair = await Promise.all(all.slice(i, i + 2).map(async s => {
+        const img = s.querySelector('img'), pic = await loadImg(img.src);
+        const k = Math.min((parseInt(img.style.height) || 110) * 1.6 / pic.height, (w - 30) / pic.width);
+        return {s, pic, k, ph: pic.height * k};
+      }));
+      const tallest = Math.max(...pair.map(p => p.ph)) + 150;
+      room(tallest);
+      pair.forEach(({s, pic, k, ph}, n) => {
+        const mid = n ? L + w / 2 : R - w / 2, after = [...s.childNodes];
+        font(32, true); text(s.querySelector('b').textContent, mid, y + 25);
+        font(28); text(after[2] ? after[2].textContent : '', mid, y + 65);
+        g.drawImage(pic, mid - pic.width * k / 2, y + 90, pic.width * k, ph);
+        text(s.lastChild.textContent, mid, y + 115 + ph);
+      });
+      y += tallest + 20;
     }
-    y += tallest + 40;
+    y += 20;
   }
   let first = true;
   for (const el of src.querySelectorAll('h2,h3,p,table,.sigs')) {

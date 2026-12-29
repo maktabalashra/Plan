@@ -133,8 +133,8 @@ td{white-space:pre-line}
 .track{display:flex;height:18px;border-radius:9px;background:#e6dcd6;overflow:hidden}
 #sb h3{font-size:28px;margin:20px 0 8px;color:var(--primary)}
 #mdlg,.mrow{display:grid;gap:8px}#mdlg:not([open]){display:none}#mdlg{width:min(520px,94vw);border:0;border-radius:16px;padding:18px;margin:auto}
-.sigs{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px;break-inside:avoid}
-.sig{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:#fff;color:var(--text);text-align:center}
+.sigs{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin:0 0 18px;break-inside:avoid}
+.sig{box-sizing:border-box;min-width:0;max-width:calc(50% - 6px);border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:#fff;color:var(--text);text-align:center}
 .sig img,#dlg .pv{display:block;max-width:100%;object-fit:contain;margin:4px auto}
 #dlg{width:min(560px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;margin:4vh auto auto;overscroll-behavior:contain}
 #dlg fieldset{border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:10px}
