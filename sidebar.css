@@ -47,5 +47,5 @@
   #cal .nums>div{width:auto;min-width:0;margin:0}
 }
 
-@media(min-width:900px){.hsd{overflow-y:auto}.hsd small{display:block;padding:12px 12px 2px;color:#ffc2a1;font-weight:700}}
+@media(min-width:900px){.hsd{overflow-y:auto}.hsd small{display:block;padding:12px 12px 2px;color:#c9a24b;font-weight:700}}
 .hsd small[hidden]{display:none}
