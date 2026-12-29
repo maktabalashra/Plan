@@ -72,8 +72,7 @@ async function buildPdf() {
         return {s, pic, k, ph: pic.height * k};
       }));
       const tallest = Math.max(...pair.map(p => p.ph)) + 150;
-      const lastRow = i + 2 >= all.length;
-      room(tallest + (lastRow ? 50 : 0));   // التاريخ لا ينفصل عن التواقيع في صفحة جديدة
+      room(tallest);
       pair.forEach(({s, pic, k, ph}, n) => {
         const mid = n ? L + w / 2 : R - w / 2, after = [...s.childNodes];
         font(32, true); text(s.querySelector('b').textContent, mid, y + 25);
@@ -82,9 +81,9 @@ async function buildPdf() {
       });
       y += tallest + 20;
     }
-    // التاريخ مرة واحدة أسفل اليسار
-    font(28); text(el.querySelector('.sigdate').textContent, L + w / 2, y - 30);
-    y += 30;
+    // التاريخ مرة واحدة في أسفل الورقة جهة اليسار (بجانب شريط الكليشة السفلي)
+    font(28); text(el.querySelector('.sigdate').textContent, L, 2260, '#5c1620', 'left');
+    y += 20;
   }
   let first = true;
   for (const el of src.querySelectorAll('h2,h3,p,table,.sigs')) {
