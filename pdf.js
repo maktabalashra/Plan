@@ -34,20 +34,29 @@ async function buildPdf() {
     return out.concat(line);
   }
   function table_(el) {
-    const rows = [...el.rows].map(r => [...r.cells].map(c => c.textContent));
-    const widths = rows[0].map(h => h === 'المهمة' ? 2.4 : h === 'الوحدة' || h === 'المكلف بالمهمة' ? 1.5 : h === 'الهجري' ? 1.9 : h === 'الميلادي' || h === 'المستهدف' ? 1.4 : 1.05);
+    const heads = [...el.rows[0].cells].map(c => c.textContent), who = heads.indexOf('المكلف بالمهمة');
+    // المدة تُكتب على ثلاثة أسطر: من، «إلى»، النهاية
+    const rows = [...el.rows].map((r, n) => [...r.cells].map((c, i) => n && /الميلادي|الهجري/.test(heads[i]) ? c.textContent.replace(' إلى ', '\nإلى\n') : c.textContent));
+    const widths = rows[0].map(h => ({'المهمة': 2.05, 'الوحدة': 1.5, 'اليوم': 1.05, 'الميلادي': 1.6, 'الهجري': 1.75, 'المكلف بالمهمة': 2.2, 'مكان الإقامة': 1.6, 'عدد الساعات': 1.12, 'المستهدف': 1.5})[h] || 1);
     const total = widths.reduce((a, b) => a + b);
     const row = (cells, isHead) => {
-      font(28, isHead);
-      const lines = cells.map((t, i) => wrap(t, (R - L) * widths[i] / total - 10));
+      font(26, isHead);
+      // كل اسم في سطر مستقل كاملاً، ويُصغَّر خطه إن ضاق العمود
+      const lines = cells.map((t, i) => !isHead && i === who ? String(t).split('\n').map(s => s.trim()).filter(Boolean) : wrap(t, (R - L) * widths[i] / total - 10));
+      lines.forEach(l => { if (!l.length) l.push(''); });
       const h = Math.max(...lines.map(l => l.length)) * 38 + 22;
-      if (!isHead && room(h)) { row(rows[0], true); font(28); }
+      if (!isHead && room(h)) { row(rows[0], true); font(26); }
       let x = R;
       lines.forEach((l, i) => {
         const w = (R - L) * widths[i] / total; x -= w;
         g.fillStyle = isHead ? '#9e1b3f' : 'rgba(255,255,255,.85)'; g.fillRect(x, y, w, h);
         g.strokeStyle = '#d9c5c9'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
-        l.forEach((t, n) => text(t, x + w / 2, y + h / 2 + (n - (l.length - 1) / 2) * 38, isHead ? '#fff' : '#3d2228'));
+        l.forEach((t, n) => {
+          let size = 26; font(size, isHead);
+          while (g.measureText(t).width > w - 10 && size > 16) font(--size, isHead);
+          text(t, x + w / 2, y + h / 2 + (n - (l.length - 1) / 2) * 38, isHead ? '#fff' : '#3d2228');
+        });
+        font(26, isHead);
       });
       y += h;
     };
@@ -80,7 +89,7 @@ async function buildPdf() {
       if (UNITS.includes(t)) {
         // العنوان: خطة الوحدة من أول تاريخ إلى آخر تاريخ
         const tb = el.nextElementSibling && el.nextElementSibling.querySelector('table');
-        const ds = tb ? [...tb.rows].slice(1).flatMap(r => [...r.cells].map(c => c.textContent).filter(v => /^\d{4}-\d\d-\d\d( إلى \d{4}-\d\d-\d\d)?$/.test(v)).flatMap(v => v.match(/\d{4}-\d\d-\d\d/g))).sort() : [];
+        const ds = tb ? [...tb.rows].slice(1).flatMap(r => [...r.cells].flatMap(c => (c.dataset.iso || '').split(' ').filter(Boolean))).sort() : [];
         t = `خطة ${t}` + (ds.length ? ` من ${dates(ds[0])[2]} إلى ${dates(ds[ds.length - 1])[2]}` : '');
       }
       let size = 36; font(size, true);

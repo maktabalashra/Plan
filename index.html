@@ -334,7 +334,7 @@ function render() {
     // القادمة أولاً من الأقرب، ثم السابقة من الأحدث، ثم التي بلا تاريخ
     const rank = r => !isoOf(r) ? 2 : endOf(r) >= today ? 0 : 1;
     data.sort((a, b) => { const x = isoOf(a), y = isoOf(b); return rank(a) - rank(b) || (rank(a) === 1 ? y.localeCompare(x) : x.localeCompare(y)); });
-    html = data.length ? `<div class="scroll"><table><tr>${['الوحدة', ...HEAD].map(h => `<th>${h}</th>`).join('')}</tr>${data.map(r => `<tr>${r.slice(0, 9).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` + UNITS.filter(u => data.some(r => r[0] === u) && signs(u)).map(u => `<h3>اعتماد ${u}</h3>${signs(u)}`).join('') : '<p>لا توجد مهام معتمدة أو مضافة في هذه الفترة.</p>';
+    html = data.length ? `<div class="scroll"><table><tr>${['الوحدة', ...HEAD].map(h => `<th>${h}</th>`).join('')}</tr>${data.map(r => `<tr>${cells(r, 0)}</tr>`).join('')}</table></div>` + UNITS.filter(u => data.some(r => r[0] === u) && signs(u)).map(u => `<h3>اعتماد ${u}</h3>${signs(u)}`).join('') : '<p>لا توجد مهام معتمدة أو مضافة في هذه الفترة.</p>';
   } else {
     const others = UNITS.filter(u => u !== unit), pend = others.filter(u => !data.some(r => r[0] === u) && !signs(u));
     html = others.filter(u => !pend.includes(u)).map(u => table(u, data.filter(r => r[0] === u))).join('')
@@ -470,10 +470,19 @@ function trim(c) {
   g.drawImage(c, l, t, r - l + 1, b - t + 1, p, p, r - l + 1, b - t + 1);
   return o;
 }
+const arNum = t => String(t || '').replace(/[0-9]/g, n => '٠١٢٣٤٥٦٧٨٩'[n]);
+// خلايا العرض: الميلادي يُكتب بالعربية، ويبقى الأصل في data-iso لعنوان ملف PDF
+function cells(r, from) {
+  return r.slice(from, 9).map((c, i) => {
+    if (from + i !== 3) return `<td>${esc(arNum(c))}</td>`;
+    const iso = String(c).match(/\d{4}-\d\d-\d\d/g) || [];
+    return `<td data-iso="${iso.join(' ')}">${esc(iso.length ? iso.map(d => dates(d)[1].replace(/\s*م$/, '')).join(' إلى ') : arNum(c))}</td>`;
+  }).join('');
+}
 function table(u, rows) {
   rows = [...rows].sort((a, b) => byDate(isoOf(a), isoOf(b)));
   return `<h2>${u}</h2><div class="scroll">` + (rows.length
-    ? `<table><tr>${HEAD.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.slice(1, 9).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`
+    ? `<table><tr>${HEAD.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${cells(r, 1)}</tr>`).join('')}</table>`
     : `<p>${UNITS.includes(unit) ? 'لم تُضف مهام بعد.' : signs(u) ? 'لا توجد مهام في هذه الفترة.' : 'لم تُعتمد الخطة بعد.'}</p>`) + '</div>' + (rows.length ? signs(u) : '');
 }
 function addTask(r) {
