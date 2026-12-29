@@ -55,13 +55,13 @@ td{white-space:pre-line}
 .done button{border:1.5px solid var(--line);border-radius:10px;background:#fff;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
 .done button[aria-pressed=true]{background:#1f7a4d;color:#fff;border-color:#1f7a4d}.done button[data-s="لم ينفذ"][aria-pressed=true]{background:var(--primary);border-color:var(--primary)}
 .done input{flex:1 1 220px;width:auto}
-#ndlg.wide{width:min(820px,96vw);height:92vh}
+#statsp{max-width:900px;margin:auto}
 .ring{width:200px;height:200px;border-radius:50%;margin:12px auto;display:grid;place-items:center;position:relative}
 .ring::before{content:"";position:absolute;inset:34px;border-radius:50%;background:#fff}.ring b{position:relative;font-size:36px}
 .key{display:flex;justify-content:center;flex-wrap:wrap;gap:16px;margin-bottom:18px}.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--k);margin-inline-end:6px}
 .brow{display:grid;grid-template-columns:minmax(0,130px) 1fr 44px;gap:8px;align-items:center;margin:8px 0;font-size:13px}
 .track{display:flex;height:18px;border-radius:9px;background:#e6dcd6;overflow:hidden}
-#nb h3{margin:20px 0 8px;color:var(--primary)}
+#sb h3{margin:20px 0 8px;color:var(--primary)}
 #busy{position:fixed;inset:0;margin:auto;width:max-content;height:max-content;max-width:90vw;border:0;border-radius:16px;padding:20px 34px;background:#1f7a4d;color:#fff;font-weight:700;font-size:18px;box-shadow:0 8px 30px rgba(0,0,0,.25);pointer-events:none;z-index:60}
 #mdlg,.mrow{display:grid;gap:8px}#mdlg:not([open]){display:none}#mdlg{width:min(520px,94vw);border:0;border-radius:16px;padding:18px;margin:auto}
 .sigs{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px;break-inside:avoid}
@@ -91,6 +91,10 @@ td{white-space:pre-line}
   <label for="pw">كلمة المرور</label><input id="pw" type="password" required autocomplete="current-password">
   <button class="btn" id="go">دخول</button> <button type="button" class="btn light" onclick="home()">رجوع</button>
 </form>
+<section id="statsp" hidden>
+  <h2>الإنجاز</h2>
+  <div id="sb"></div>
+</section>
 <section id="plan" hidden>
   <h2 id="pt"></h2>
   <div class="bar">
@@ -192,9 +196,9 @@ function busy(t, ms) {
 const HOME = [...document.querySelectorAll('.wrap>.vision, #cal, .wrap>.grp-t, #units')];
 function view(v) {
   HOME.forEach(e => e.hidden = v !== 'home');
-  ['login','plan'].forEach(i => $(i).hidden = i !== v);
+  ['login','plan','statsp'].forEach(i => $(i).hidden = i !== v);
   document.body.classList.toggle('home', v === 'home');
-  $('inst').hidden = v === 'login';
+  $('inst').hidden = v === 'login' || v === 'statsp';
   document.querySelectorAll('.hsd [data-u]').forEach(a => a.hidden = !!token);
   document.querySelectorAll('#units [data-u]').forEach(a => a.hidden = !!token && a.dataset.u !== unit);
   const mine = document.querySelector('.hsd [data-plan]');
@@ -485,6 +489,7 @@ async function saveMembers() {
   } catch (e) { busy(); $('merr').textContent = e.message; }
   $('msave').disabled = false;
 }
+const num = n => n.toLocaleString('ar-SA-u-nu-arab', {useGrouping: false});
 function stats() {
   const own = UNITS.includes(unit) ? collect() : [];
   const data = (all ? UNITS : [unit]).map(u => [u, u === unit ? own : all.filter(r => r[0] === u)]);
@@ -497,17 +502,15 @@ function stats() {
   const total = count(data.flatMap(x => x[1]));
   // الرسم: دائرة للإجمالي، ثم عمود لكل وحدة
   const end = total.pc + total.pn;
-  const ring = `<div class="ring" role="img" aria-label="نسبة الإنجاز ${total.pc}٪" style="background:${total.n ? `conic-gradient(#1f7a4d 0 ${total.pc}%,#7a1f2b 0 ${end}%,#e6dcd6 0)` : '#e6dcd6'}"><b>${total.pc}٪</b></div>
-    <div class="key"><span style="--k:#1f7a4d">المنفذ ${total.done}</span><span style="--k:#7a1f2b">لم ينفذ ${total.not.length}</span><span style="--k:#e6dcd6">المتبقي ${total.rest}</span></div>`;
-  const bars = all ? data.map(([u, rows]) => { const c = count(rows); return `<div class="brow"><span>${esc(u)}</span><div class="track"><i style="width:${c.pc}%;background:#1f7a4d"></i><i style="width:${c.pn}%;background:#7a1f2b"></i></div><b>${c.n ? c.pc + '٪' : '—'}</b></div>`; }).join('') : '';
+  const ring = `<div class="ring" role="img" aria-label="نسبة الإنجاز ${num(total.pc)}٪" style="background:${total.n ? `conic-gradient(#1f7a4d 0 ${total.pc}%,#7a1f2b 0 ${end}%,#e6dcd6 0)` : '#e6dcd6'}"><b>${num(total.pc)}٪</b></div>
+    <div class="key"><span style="--k:#1f7a4d">المنفذ ${num(total.done)}</span><span style="--k:#7a1f2b">لم ينفذ ${num(total.not.length)}</span><span style="--k:#e6dcd6">المتبقي ${num(total.rest)}</span></div>`;
+  const bars = all ? data.map(([u, rows]) => { const c = count(rows); return `<div class="brow"><span>${esc(u)}</span><div class="track"><i style="width:${c.pc}%;background:#1f7a4d"></i><i style="width:${c.pn}%;background:#7a1f2b"></i></div><b>${c.n ? num(c.pc) + '٪' : '—'}</b></div>`; }).join('') : '';
   const withTasks = data.filter(x => x[1].length).map(x => [x[0], count(x[1]).pc]).sort((a, b) => b[1] - a[1]);
-  const top = withTasks.length > 1 && withTasks[0][1] > withTasks[withTasks.length - 1][1] ? `<p>الأعلى إنجازاً: ${esc(withTasks[0][0])} (${withTasks[0][1]}٪) · الأقل: ${esc(withTasks[withTasks.length - 1][0])} (${withTasks[withTasks.length - 1][1]}٪)</p>` : '';
-  const details = data.filter(x => x[1].length).map(([u, rows]) => { const c = count(rows); return `<div class="nt"><b>${esc(u)}</b><br>المهام: ${c.n} · المنفذ: ${c.done} · لم ينفذ: ${c.not.length} · المتبقي: ${c.rest}${c.not.map(r => `<br>✗ ${esc(r[1])}: ${esc(r[10] || 'لم يُذكر السبب')}`).join('')}${c.late.map(r => `<br>⚠ فات موعدها ولم تُحدَّد: ${esc(r[1])}`).join('')}</div>`; }).join('');
-  $('nh').textContent = 'الإنجاز'; $('nsend').hidden = true;
-  $('nb').innerHTML = ring + bars + '<h3>التحليل</h3>' + (total.n ? `<p>أُنجز ${total.done} من ${total.n} (${total.pc}٪)، وفات موعد ${total.late.length} دون تحديد حالتها.</p>` + top + details : '<p>لا توجد مهام بعد.</p>');
-  $('ndlg').classList.add('wide'); $('ndlg').showModal(); $('ndlg').scrollTop = 0;
+  const top = withTasks.length > 1 && withTasks[0][1] > withTasks[withTasks.length - 1][1] ? `<p>الأعلى إنجازاً: ${esc(withTasks[0][0])} (${num(withTasks[0][1])}٪) · الأقل: ${esc(withTasks[withTasks.length - 1][0])} (${num(withTasks[withTasks.length - 1][1])}٪)</p>` : '';
+  const details = data.filter(x => x[1].length).map(([u, rows]) => { const c = count(rows); return `<div class="nt"><b>${esc(u)}</b><br>المهام: ${num(c.n)} · المنفذ: ${num(c.done)} · لم ينفذ: ${num(c.not.length)} · المتبقي: ${num(c.rest)}${c.not.map(r => `<br>✗ ${esc(r[1])}: ${esc(r[10] || 'لم يُذكر السبب')}`).join('')}${c.late.map(r => `<br>⚠ فات موعدها ولم تُحدَّد: ${esc(r[1])}`).join('')}</div>`; }).join('');
+  $('sb').innerHTML = ring + bars + '<h3>التحليل</h3>' + (total.n ? `<p>أُنجز ${num(total.done)} من ${num(total.n)} (${num(total.pc)}٪)، وفات موعد ${num(total.late.length)} دون تحديد حالتها.</p>` + top + details : '<p>لا توجد مهام بعد.</p>');
+  view('statsp'); scrollTo(0, 0);
 }
-$('ndlg').addEventListener('close', () => $('ndlg').classList.remove('wide'));
 function openPw() { $('pform').reset(); $('perr').textContent = ''; $('pdlg').showModal(); }
 $('pform').onsubmit = async e => {
   e.preventDefault();
