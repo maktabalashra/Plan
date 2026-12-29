@@ -41,19 +41,43 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 .task.moved{outline:4px solid #c9a24b;background:#fff8e6}
 #views button[aria-pressed=true]{background:var(--primary);color:#fff}
 .thead{display:none}
-#edit.tbl{overflow-x:auto;margin-bottom:12px}
-#edit.tbl .thead,#edit.tbl .task{display:grid;grid-template-columns:2fr 1.25fr 1.25fr 1.5fr 1.3fr 1fr 1.2fr 1.15fr 74px;min-width:1100px}
-#edit.tbl .thead{background:var(--primary);color:#fff;font-weight:700;font-size:14px;text-align:center}#edit.tbl .thead span{padding:9px 4px}
-#edit.tbl .task{gap:0;padding:0;margin:0;border-radius:0;border-top:0}
-#edit.tbl .task>label,#edit.tbl .task>.done{grid-column:auto;font-size:0;margin:0;padding:5px;border-inline-start:1px solid var(--line);align-content:start;min-width:0}
-#edit.tbl .task input,#edit.tbl .task select,#edit.tbl .task textarea{font-size:14px;height:42px;min-height:42px;margin:0;padding:4px 6px}
-#edit.tbl .task select+select,#edit.tbl .task textarea+select,#edit.tbl .task .oth input{margin-top:4px!important}
-#edit.tbl .done{flex-direction:column;flex-wrap:nowrap;gap:4px}
-#edit.tbl .done button{padding:5px;font-size:13px}#edit.tbl .done input{flex:none;width:100%}
+/* الجدول بنفس شكل جدول مديرة مكتب إشراف الداخل */
+.cell{display:none}
+#edit.tbl{overflow-x:auto;margin-bottom:18px}
+#edit.tbl .thead,#edit.tbl .task{display:grid;grid-template-columns:minmax(170px,2fr) 70px 136px minmax(100px,1fr) minmax(130px,1.3fr) minmax(130px,1.1fr) minmax(105px,.8fr) minmax(140px,1.3fr) 76px 34px;min-width:1080px;gap:0;padding:0;margin:0;background:#fff;font-size:13px;text-align:center;border:0;border-radius:0;border-inline-start:1px solid var(--line)}
+#edit.tbl .thead{background:var(--primary);color:#fff;font-weight:700}
+#edit.tbl .thead span,#edit.tbl .task>label,#edit.tbl .task>.done,#edit.tbl .cell,#edit.tbl .del{border:0;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}
+#edit.tbl .thead span{padding:7px}
+#edit.tbl .task.moved{background:#fff8e6}
+#edit.tbl .task>label,#edit.tbl .task>.done,#edit.tbl .cell,#edit.tbl .del{grid-row:1;margin:0;min-width:0;padding:3px;display:flex;flex-direction:column;justify-content:center;align-items:stretch;align-self:stretch;font-size:0}
+#edit.tbl .cell{font-size:13px;padding:7px 4px}
+#edit.tbl .task>:nth-child(1){grid-column:1}
+#edit.tbl .task>.c-day{grid-column:2}
+#edit.tbl .task>:nth-child(2){grid-column:3}
+#edit.tbl .task>:nth-child(3){grid-column:3;grid-row:2}
+#edit.tbl .task>.c-hij{grid-column:4}
+#edit.tbl .task>:nth-child(4){grid-column:5}#edit.tbl .task>:nth-child(5){grid-column:6}#edit.tbl .task>:nth-child(6){grid-column:7}#edit.tbl .task>:nth-child(7){grid-column:8}
+#edit.tbl .task>.done{grid-column:9}
+#edit.tbl .task>.c-day,#edit.tbl .task>.c-hij,#edit.tbl .task>.done,#edit.tbl .task .del,#edit.tbl .task>label:not(:nth-child(3)){grid-row:1/3}
+#edit.tbl .task>:nth-child(2){grid-row:1}
+#edit.tbl .task:not(.has-end):not(:focus-within)>:nth-child(2){grid-row:1/3}
+#edit.tbl .task:not(.has-end):not(:focus-within)>:nth-child(3){display:none}
+#edit.tbl .task input,#edit.tbl .task select,#edit.tbl .task textarea{width:100%;height:30px;min-height:30px;margin:0;padding:2px 4px;font-size:13px;text-align:center;text-align-last:center;border:1px solid transparent;border-radius:4px;background-color:transparent}
+#edit.tbl .task select{appearance:none}
+#edit.tbl .task textarea{field-sizing:content;height:auto;resize:none}
+#edit.tbl .task input:focus,#edit.tbl .task select:focus,#edit.tbl .task textarea:focus{border-color:var(--primary);background-color:#fff}
+#edit.tbl .task:not(:focus-within) textarea+select{display:none!important}
+#edit.tbl .task>.done{display:grid;grid-template-columns:28px 28px;gap:4px;justify-content:center;align-content:center}
+#edit.tbl .done button{width:28px;height:28px;margin:0;padding:0;border-radius:6px;font-size:0}
+#edit.tbl .done button::before{content:"✓";font-size:15px}
+#edit.tbl .done button[data-s="لم ينفذ"]::before{content:"✗"}
+#edit.tbl .done input{grid-column:1/-1;font-size:11px;border-color:var(--line)}
 #edit.tbl .foot{display:contents}
-#edit.tbl .del{align-self:start;margin:5px;padding:9px 4px;font-size:12px}
-#edit.tbl .when{order:1;grid-column:1/-1;margin:0;padding:0 8px 5px;font-size:12px;min-height:0}
-#edit.tbl .when:empty{display:none}
+#edit.tbl .del{grid-column:10;padding:0;border-radius:0;background:transparent;align-items:center;cursor:pointer}
+#edit.tbl .del::before{content:"✕";font-size:14px}
+#edit.tbl .del[data-sure]{background:var(--primary);color:#fff}#edit.tbl .del[data-sure]::before{content:"حذف؟";font-size:11px}
+#edit.tbl .when{display:none}
+#edit.tbl .when.bad{display:block;grid-column:1/-1;grid-row:3;margin:0;padding:4px;font-size:12px;border-bottom:1px solid var(--line)}
 #state{align-self:center;color:var(--primary);font-weight:700}
 #filter{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0 14px}
 #filter label{margin:0;flex:1 1 170px}
@@ -455,7 +479,7 @@ function table(u, rows) {
 function addTask(r) {
   const isNew = !Array.isArray(r); if (isNew) r = [];
   const iso = (String(r[3]).match(/\d{4}-\d\d-\d\d/) || [''])[0];
-  if (!$('rows')) $('edit').innerHTML = '<div class="thead" aria-hidden="true">' + ['المهمة','من تاريخ','إلى تاريخ','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف','الإنجاز',''].map(h => `<span>${h}</span>`).join('') + '</div><div id="rows"></div>';
+  if (!$('rows')) $('edit').innerHTML = '<div class="thead" aria-hidden="true">' + ['المهمة','اليوم','الميلادي','الهجري','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف','الإنجاز',''].map(h => `<span>${h}</span>`).join('') + '</div><div id="rows"></div>';
   const c = document.createElement('div');
   c.className = 'task';
   const f = (i, label, cls) => `<label class="${cls || ''}">${label}<input data-i="${i}" value="${esc(r[i])}"></label>`;
@@ -466,12 +490,18 @@ function addTask(r) {
   };
   c.innerHTML = f(1,'المهمة') + `<label>من تاريخ (ميلادي)<input type="date" data-i="3" value="${iso}"></label><label>إلى تاريخ (للمهمة الممتدة)<input type="date" class="end" value="${endOf(r) !== iso ? endOf(r) : ''}"></label>` + `<label>المكلف بالمهمة<textarea data-i="5" rows="2" placeholder="Enter لاسم آخر">${esc(r[5])}</textarea></label>` + pick(6,'مكان الإقامة',lists.places,'أخرى…') + pick(7,'عدد الساعات',HOURS,'كتابة يدوية…')
     + f(8,'المستهدف') + `<div class="done"><input type="hidden" data-i="9" value="${esc(r[9])}"><button type="button" data-s="تم التنفيذ">✓ تم التنفيذ</button><button type="button" data-s="لم ينفذ">✗ لم ينفذ</button><input data-i="10" aria-label="سبب عدم التنفيذ" placeholder="السبب" value="${esc(r[10])}"></div>`
-    + '<div class="foot"><div class="when"></div><button type="button" class="del">حذف المهمة</button></div>';
+    + '<div class="foot"><div class="when"></div><button type="button" class="del">حذف المهمة</button></div><div class="cell c-day"></div><div class="cell c-hij"></div>';
   const show = () => {
     const from = c.querySelector('[data-i="3"]').value, to = c.querySelector('.end').value, d = dates(from), e = dates(to);
     c.querySelector('.end').min = from;
-    const line = x => `${x[0]} — ${x[2]} — ${x[1]}`;
-    c.querySelector('.when').textContent = from && to && to < from ? '⚠ تاريخ النهاية قبل تاريخ البداية'
+    const span = from && to > from;
+    c.classList.toggle('has-end', !!to);
+    c.querySelector('.c-day').textContent = span ? `${d[0]} – ${e[0]}` : d[0];
+    c.querySelector('.c-hij').textContent = span ? `${d[2]} إلى ${e[2]}` : d[2];
+    c.querySelector('.when').classList.toggle('bad', !!(from && to && to < from));
+    // الميلادي ظاهر في خانة التاريخ، فيُخفى تكراره في الجدول
+    const line = x => `${x[0]} — ${x[2]}<span class="greg"> — ${x[1]}</span>`;
+    c.querySelector('.when').innerHTML = from && to && to < from ? '⚠ تاريخ النهاية قبل تاريخ البداية'
       : from && to > from ? `من ${line(d)} إلى ${line(e)}` : d[0] ? line(d) : '';
     c.querySelectorAll('.oth').forEach(o => o.hidden = o.previousElementSibling.value !== OTHER);
   };
