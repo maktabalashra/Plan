@@ -15,7 +15,7 @@ function setup() {
     u.getRange(1,1,rows.length,3).setValues(rows);
     u.setRightToLeft(true).setFrozenRows(1); u.setColumnWidths(1,3,220);
   }
-  users();
+  users(); listsSheet_(); heldSheet_();
   if (!ss.getSheetByName('الخطط')) {
     var p = ss.insertSheet('الخطط');
     p.getRange('A:I').setNumberFormat('@');
@@ -126,8 +126,15 @@ function doPost(e) {
             });
             if (!mine.length || !signs.length) throw new Error('لا يمكن اعتماد خطة بدون مهام أو توقيع');
           }
+          // لا يُعتمد مكان محجوز لوحدة أخرى في نفس التاريخ (الفحص داخل القفل فلا تسبق إحداهما الأخرى)
+          if (q.action === 'approve') {
+            var bad = clash_(mine, busy_(unit));
+            if (bad) throw new Error(bad);
+          }
           // أي تعديل على الخطة يلغي اعتمادها السابق
           var a = sheet('الاعتمادات');
+          // تُحدَّث الحجوزات قبل إلغاء الاعتماد وقبل الكتابة فوق الخطة القديمة
+          if (changed || signs.length) hold_(unit, mine, signs.length > 0);
           if (!a.getRange(1,6).getValue()) a.getRange(1,6).setValue('حجم التوقيع');
           // تُحفظ التواقيع قبل إلغاء الاعتماد حتى لا تُطلب من جديد
           if (changed || signs.length) {
@@ -141,7 +148,7 @@ function doPost(e) {
         }
       } finally { lock.releaseLock(); }
       if (q.action === 'approve') try { notifyApproval(unit); } catch (err) { console.error(err); }
-      return out({ ok: true, approved: approved, members: q.action === 'approve' ? membersOf_(unit) : undefined });
+      return out({ ok: true, approved: approved, busy: busy_(unit), members: q.action === 'approve' ? membersOf_(unit) : undefined });
     }
     return out({ error: 'طلب غير معروف' });
   } catch (err) { return out({ error: 'تعذر تنفيذ الطلب: ' + err.message }); }
@@ -160,7 +167,7 @@ function load_(unit) {
     if (all) all = all.filter(function (r) { return ok.indexOf(r[0]) > -1; });
   }
   if (!all) appr = appr.filter(function (r) { return r[0] === unit; });
-  return { members: editor ? membersOf_(unit) : [], rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr,
+  return { busy: editor ? busy_(unit) : [], members: editor ? membersOf_(unit) : [], rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr,
     viewer: seeAll(unit), unread: editor ? notes_().filter(function (n) { return n.to === unit && !n.seen; }).length : 0 };
 }
 
@@ -275,8 +282,73 @@ function sheet(name) {
   s.setRightToLeft(true).setFrozenRows(1);
   return s;
 }
+var EXCL = 'لا يتكرر بنفس التاريخ';
+// ورقة «القوائم»: تضيف عمود (نعم/لا) بجانب الأماكن مرة واحدة
+function listsSheet_() {
+  var s = sheet('القوائم'), last = Math.max(1, s.getLastColumn());
+  if (s.getRange(1,1,1,last).getDisplayValues()[0].indexOf(EXCL) > -1) return s;
+  var col = last + 1;
+  s.getRange(1, col).setValue(EXCL);
+  s.getRange(2, col, s.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['نعم','لا'], true).build());
+  s.setColumnWidth(col, 190);
+  return s;
+}
+// القوائم تُقرأ مرة واحدة في الطلب
+var LISTS_ = null;
 function lists() {
-  var v = sheet('القوائم').getDataRange().getDisplayValues().slice(1);
-  return { places: v.map(function (r) { return String(r[0]).trim(); }).filter(String) };
+  if (LISTS_) return LISTS_;
+  var v = listsSheet_().getDataRange().getDisplayValues(), col = v[0].indexOf(EXCL);
+  var rows = v.slice(1).filter(function (r) { return String(r[0]).trim(); });
+  var name = function (r) { return String(r[0]).trim(); };
+  return LISTS_ = { places: rows.map(name), exclusive: rows.filter(function (r) { return String(r[col]).trim() === 'نعم'; }).map(name) };
+}
+// ===== حجز الأماكن =====
+// توحيد الكتابة: «قاعة التدريب» و«قاعه التدريب» مكان واحد
+function norm_(v) {
+  return String(v || '').replace(/^'/, '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+}
+function span_(v) { var d = String(v).match(/\d{4}-\d\d-\d\d/g); return d ? [d[0], d[d.length - 1]] : null; }
+// ورقة «الحجوزات»: تحفظ حجز الوحدة إذا عدّلت خطتها المعتمدة ولم تغيّر المكان أو التاريخ
+function heldSheet_() {
+  var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('الحجوزات');
+  if (s) return s;
+  s = ss.insertSheet('الحجوزات');
+  s.getRange(1,1,1,3).setValues([['الوحدة','التاريخ','المكان']]);
+  s.setRightToLeft(true).setFrozenRows(1);
+  return s;
+}
+// mine صفوف الخطة الجديدة: الوحدة، المهمة، اليوم، التاريخ، الهجري، المكلف، المكان...
+function hold_(unit, mine, approving) {
+  var own = function (r) { return r[0] === unit; };
+  var key = function (date, place) { return String(date).replace(/^'/, '') + '|' + norm_(place); };
+  var keep = [];
+  // عند الاعتماد تكفي الخطة المعتمدة نفسها
+  if (!approving) {
+    var prev = read(sheet('الاعتمادات')).some(own)
+      ? read(sheet('الخطط')).filter(own).map(function (r) { return [unit, r[3], r[6]]; })
+      : read(heldSheet_()).filter(own);
+    var now = mine.map(function (r) { return key(r[3], r[6]); });
+    keep = prev.filter(function (r) { return span_(r[1]) && norm_(r[2]) && now.indexOf(key(r[1], r[2])) > -1; });
+  }
+  write(heldSheet_(), unit, keep, 3);
+}
+// ما حجزته الوحدات الأخرى من الأماكن المحددة: خططها المعتمدة + الحجوزات المحفوظة
+function busy_(unit) {
+  var excl = lists().exclusive.map(norm_);
+  if (!excl.length) return [];
+  var ok = read(sheet('الاعتمادات')).map(function (r) { return r[0]; });
+  var booked = read(sheet('الخطط')).filter(function (r) { return ok.indexOf(r[0]) > -1; })
+    .map(function (r) { return [r[0], r[3], r[6]]; }).concat(read(heldSheet_()));
+  return booked.filter(function (r) { return r[0] !== unit && span_(r[1]) && excl.indexOf(norm_(r[2])) > -1; })
+    .map(function (r) { var d = span_(r[1]); return { unit: r[0], from: d[0], to: d[1], place: r[2] }; });
+}
+function clash_(mine, busy) {
+  for (var i = 0; i < mine.length; i++) {
+    var d = span_(mine[i][3]), place = norm_(mine[i][6]);
+    if (!d) continue;
+    var b = busy.filter(function (x) { return norm_(x.place) === place && x.from <= d[1] && d[0] <= x.to; })[0];
+    if (b) return 'المكان «' + b.place + '» غير متاح بتاريخ ' + (b.from > d[0] ? b.from : d[0]) + '، حجزته ' + b.unit;
+  }
+  return '';
 }
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

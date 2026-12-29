@@ -77,6 +77,9 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 #edit.tbl .del::before{content:"✕";font-size:14px}
 #edit.tbl .del[data-sure]{background:var(--primary);color:#fff}#edit.tbl .del[data-sure]::before{content:"حذف؟";font-size:11px}
 #edit.tbl .when{display:none}
+.task .clash{grid-column:1/-1;margin:0;font-size:16px}
+.task .clash:empty{display:none}
+#edit.tbl .task>.clash{grid-row:4;border-width:0 0 1px;border-inline-start-width:6px;border-radius:0;padding:6px;font-size:13px}
 #edit.tbl .when.bad{display:block;grid-column:1/-1;grid-row:3;margin:0;padding:4px;font-size:12px;border-bottom:1px solid var(--line)}
 /* التاريخ والقوائم: يظهر النص كاملاً، والخانة الأصلية شفافة فوقه */
 #edit.tbl .task>label[data-ar]:not(.custom){position:relative;cursor:pointer}
@@ -261,6 +264,28 @@ function view(v) {
   mine.hidden = !token; document.querySelector('.hsd .acts').hidden = !token; mine.toggleAttribute('aria-current', v === 'plan');
 }
 function home() { view('home'); }
+// الأماكن المحجوزة للوحدات الأخرى
+let busy = [];
+const normPlace = v => String(v || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+function clashOf(c) {
+  const sel = c.querySelector('[data-i="6"]'), place = normPlace(sel.value === OTHER ? c.querySelector('[data-i="6"] + .oth input').value : sel.value);
+  const end = c.querySelector('.end').value, from = c.querySelector('[data-i="3"]').value || end, to = end > from ? end : from;
+  if (!from || !(lists.exclusive || []).some(p => normPlace(p) === place)) return '';
+  const b = busy.find(x => normPlace(x.place) === place && x.from <= to && from <= x.to);
+  return b ? `⚠ المكان «${b.place}» غير متاح بتاريخ ${dates(b.from > from ? b.from : from)[1]}، حجزته ${b.unit}` : '';
+}
+// يُظهر التنبيه تحت المهمة، ويرجع نصه إن كان جديداً
+function mark(c) {
+  const box = c.querySelector('.clash'), t = clashOf(c), fresh = t && t !== box.textContent;
+  box.textContent = t;
+  return fresh ? t : '';
+}
+function setBusy(list) {
+  if (!list) return;
+  busy = list;
+  const found = [...document.querySelectorAll('#rows .task')].map(mark).filter(Boolean);
+  if (found.length) say(found[0]);
+}
 const svg = (d, c) => `<svg ${c} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const ALL = UNITS.concat(BOSS, SEC);
 $('units').innerHTML = ALL.map((n, i) => `<button type="button" class="tile" data-u="${n}">${svg(ICONS[i], 'class="ico"')}<b>${n}</b></button>`).join('');
@@ -307,6 +332,7 @@ async function open_(data, cached) {
   if (!cached) { snap = res; keep(); }
   const rows = res.rows, boss = !UNITS.includes(unit);
   if (res.lists && res.lists.places.length) lists.places = res.lists.places;
+  lists.exclusive = (res.lists && res.lists.exclusive) || []; busy = res.busy || [];
   $('note').hidden = !res.draft;
   view('plan'); dirty = false;
   $('pt').textContent = boss ? 'خطط جميع الوحدات' : 'خطة ' + unit;
@@ -370,7 +396,8 @@ function save() {
   const n = changes, rows = collect();
   saving = api({action:'save', rows}).then(res => {
     if (!res.approved) appr = appr.filter(a => a[0] !== unit);
-    keep({rows, draft: false, appr});
+    keep({rows, draft: false, appr, busy: res.busy || busy});
+    setBusy(res.busy);
     status();
     $('note').hidden = true;
     if (n === changes) { dirty = false; $('state').textContent = 'تم الحفظ ✓'; }
@@ -399,6 +426,7 @@ function openApprove() {
   if (old.length) old.forEach(a => addSigner(a[1], a[2], a[3], a[5]));
   else if (last.length) last.forEach(m => addSigner(m[1], m[2], m[3], m[4]));
   else addSigner();
+  $('derr').textContent = [...document.querySelectorAll('#rows .clash')].map(x => x.textContent).find(Boolean) || '';
   $('dlg').showModal();
 }
 function addSigner(name, title, img, size) {
@@ -467,9 +495,11 @@ async function approve() {
     const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
     appr = appr.filter(a => a[0] !== unit).concat(list.map(s => [unit, s.name, s.title, s.img, day, s.size]));
     dirty = false; $('note').hidden = true; $('state').textContent = 'تم الاعتماد ✓';
-    if (r.members) members = r.members; keep({rows: collect(), draft: false, appr, members});
+    if (r.members) members = r.members; keep({rows: collect(), draft: false, appr, members, busy: r.busy || busy});
+    setBusy(r.busy);
     status(); render(); $('dlg').close();
-  } catch (e) { $('derr').textContent = e.message; if (dirty) changed(); }
+  // الحفظ بعد الرفض يجلب أحدث الأماكن المحجوزة
+  } catch (e) { $('derr').textContent = e.message; changed(0); }
   $('ok').disabled = false;
 }
 // أوضح صورة تتسع لها خلية قوقل شيت (أقل من ٤٥ ألف حرف)
@@ -528,7 +558,7 @@ function addTask(r) {
   };
   c.innerHTML = f(1,'المهمة') + `<label>من تاريخ (ميلادي)<input type="date" data-i="3" value="${iso}"></label><label>إلى تاريخ (للمهمة الممتدة)<input type="date" class="end" value="${endOf(r) !== iso ? endOf(r) : ''}"></label>` + `<label>المكلف بالمهمة<textarea data-i="5" rows="2" placeholder="Enter لاسم آخر">${esc(r[5])}</textarea></label>` + pick(6,'مكان الإقامة',lists.places,'أخرى…') + pick(7,'عدد الساعات',HOURS,'كتابة يدوية…')
     + f(8,'المستهدف') + `<div class="done"><input type="hidden" data-i="9" value="${esc(r[9])}"><button type="button" data-s="تم التنفيذ">✓ تم التنفيذ</button><button type="button" data-s="لم ينفذ">✗ لم ينفذ</button><input data-i="10" aria-label="سبب عدم التنفيذ" placeholder="السبب" value="${esc(r[10])}"></div>`
-    + '<div class="foot"><div class="when"></div><button type="button" class="del">حذف المهمة</button></div><div class="cell c-day"></div><div class="cell c-hij"></div>';
+    + '<div class="foot"><div class="when"></div><button type="button" class="del">حذف المهمة</button></div><div class="cell c-day"></div><div class="cell c-hij"></div><div class="clash alert no" role="alert"></div>';
   const show = () => {
     const from = c.querySelector('[data-i="3"]').value, to = c.querySelector('.end').value, d = dates(from), e = dates(to);
     c.querySelector('.end').min = from;
@@ -565,10 +595,10 @@ function addTask(r) {
   };
   c.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { st.value = st.value === b.dataset.s ? '' : b.dataset.s; paint(); changed(0); });
   paint();
-  c.oninput = () => { show(); changed(); };
+  c.oninput = () => { show(); const t = mark(c); if (t) say(t); changed(); };
   c.querySelector('[data-i="3"]').addEventListener('input', () => pending = c);
   c.querySelector('.del').onclick = e => { const b = e.target; if (b.dataset.sure) { c.remove(); changed(0); } else { b.dataset.sure = 1; b.textContent = 'تأكيد الحذف'; } };
-  show(); $('rows').appendChild(c);
+  show(); mark(c); $('rows').appendChild(c);
   fit(c);
   c.querySelectorAll('[type=date]').forEach(i => i.onclick = () => { if ($('edit').classList.contains('tbl') && i.showPicker) try { i.showPicker(); } catch (e) {} });
   c.querySelectorAll('[data-i="1"],[data-i="8"]').forEach(t => t.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); });
