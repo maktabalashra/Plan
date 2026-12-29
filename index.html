@@ -7,6 +7,10 @@
 <meta name="theme-color" content="#7a1f2b">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>الخطط التشغيلية للوحدات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <style>h1,h2,h3{font-family:'Amiri',serif}</style>
@@ -243,12 +247,23 @@ async function api(data) {
 const fail = e => say(e.message === 'Failed to fetch' ? 'تعذر الاتصال، تأكدي من الإنترنت ورابط الخادم' : e.message);
 $('login').onsubmit = async e => {
   e.preventDefault(); $('go').disabled = true;
-  try { token = (await api({action:'login', unit, email:$('em').value, password:$('pw').value})).token; localStorage.setItem('s', JSON.stringify({unit, token})); await open_(); }
+  $('go').textContent = 'جارٍ الدخول…';
+  try { const r = await api({action:'login', unit, email:$('em').value, password:$('pw').value}); token = r.token; localStorage.setItem('s', JSON.stringify({unit, token})); await open_(r.data); }
   catch (x) { fail(x); }
-  $('go').disabled = false;
+  $('go').disabled = false; $('go').textContent = 'دخول';
 };
-async function open_() {
-  const res = await api({action:'load'}), rows = res.rows, boss = !UNITS.includes(unit);
+// آخر نسخة محفوظة في الجهاز: تُعرض فوراً ثم تُحدَّث من الخادم
+let snap = null;
+function keep(part) {
+  if (part) { if (!snap) return; Object.assign(snap, part); } 
+  try { localStorage.setItem('d', JSON.stringify({token, res: snap})); } catch (e) { localStorage.removeItem('d'); }
+}
+const lock = on => ['edit','add','add2','ap','mem'].forEach(i => $(i).inert = on);
+async function open_(data, cached) {
+  const mineToken = token, res = data || await api({action:'load'});
+  if (token !== mineToken) return;
+  if (!cached) { snap = res; keep(); }
+  const rows = res.rows, boss = !UNITS.includes(unit);
   if (res.lists && res.lists.places.length) lists.places = res.lists.places;
   $('note').hidden = !res.draft;
   view('plan'); dirty = false;
@@ -260,7 +275,7 @@ async function open_() {
   $('mem').innerHTML = svg(ICONS[4], 'class="bi"') + 'أعضاء الوحدة';
   $('sentb').hidden = $('send').hidden = !res.viewer;
   $('inbox').hidden = boss; inboxLabel(res.unread);
-  bell();
+  if (!cached) bell(); else painted(false);
   $('print').className = boss ? 'show' : '';
   $('pdfu').hidden = !res.all;
   $('pdfu').innerHTML = `<option value="">${boss ? 'المعروض حالياً' : 'خطتي'}</option><option value="*">جميع الخطط</option>` + UNITS.filter(u => u !== unit).map(u => `<option>${u}</option>`).join('');
@@ -308,6 +323,7 @@ function save() {
   busy('جارٍ الحفظ…');
   saving = api({action:'save', rows}).then(res => {
     if (!res.approved) appr = appr.filter(a => a[0] !== unit);
+    keep({rows, draft: false, appr});
     status();
     $('note').hidden = true;
     if (n === changes) { dirty = false; $('state').textContent = 'تم الحفظ ✓'; busy('تم الحفظ ✓', 1500); }
@@ -402,7 +418,7 @@ async function approve() {
     const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
     appr = appr.filter(a => a[0] !== unit).concat(list.map(s => [unit, s.name, s.title, s.img, day, s.size]));
     dirty = false; $('note').hidden = true; $('state').textContent = 'تم الاعتماد ✓';
-    if (r.members) members = r.members; busy('تم الاعتماد ✓', 1800);
+    if (r.members) members = r.members; keep({rows: collect(), draft: false, appr, members}); busy('تم الاعتماد ✓', 1800);
     status(); render(); $('dlg').close();
   } catch (e) { $('derr').textContent = e.message; if (dirty) changed(); }
   $('ok').disabled = false;
@@ -493,7 +509,7 @@ async function saveMembers() {
   try {
     const r = await api({action:'members', members: list});
     if (!r.members) throw new Error('لم يتم الحفظ، تأكدي من تحديث الخادم');
-    members = r.members; $('mdlg').close(); busy('تم الحفظ ✓', 1500);
+    members = r.members; keep({members}); $('mdlg').close(); busy('تم الحفظ ✓', 1500);
     // تحديث القوائم المنسدلة في المهام
     const rows = collect(); if (rows.length) { $('edit').innerHTML = ''; rows.forEach(addTask); }
   } catch (e) { busy(); $('merr').textContent = e.message; }
@@ -538,7 +554,7 @@ async function logout() {
   clearTimeout(later); all = null; appr = []; $('dlg').close(); $('ndlg').close(); $('pdlg').close(); $('mdlg').close(); busy(); members = []; $('from').value = $('to').value = '';
   // إبطال الجلسة في الخادم
   if (token) fetch(API_URL, {method:'POST', keepalive:true, body:JSON.stringify({action:'logout', token})}).catch(() => {});
-  token = ''; localStorage.removeItem('s'); document.querySelector('#plan .bar').hidden = false; home();
+  token = ''; snap = null; lock(false); localStorage.removeItem('s'); localStorage.removeItem('d'); document.querySelector('#plan .bar').hidden = false; home();
 }
 // ===== التطبيق والإشعارات =====
 const BASE_SW = 'sw.js?api=' + encodeURIComponent(API_URL);
@@ -564,10 +580,15 @@ async function subscribe() {
   try { sub = await reg.pushManager.subscribe(opts); }
   catch (e) { const old = await reg.pushManager.getSubscription(); if (!old) throw e; await old.unsubscribe(); sub = await reg.pushManager.subscribe(opts); }
   await api({action:'pushSub', endpoint: sub.endpoint});
+  localStorage.setItem('ps', pushMark());
   painted(true);
 }
+// مرة واحدة يومياً لكل جلسة
+const pushMark = () => token + '|' + new Date().toISOString().slice(0, 10);
 function bell() {
-  painted(false);
+  const done = canPush() && Notification.permission === 'granted' && localStorage.getItem('ps') === pushMark();
+  painted(done);
+  if (done) return;
   // إن كان الإذن ممنوحاً سابقاً يُربط الجهاز بالحساب الحالي تلقائياً
   if (canPush() && Notification.permission === 'granted') subscribe().catch(() => {});
 }
@@ -620,15 +641,36 @@ async function sendNote() {
   $('nsend').disabled = false;
 }
 window.onbeforeunload = () => dirty || undefined;
+async function restore() {
+  let c = null;
+  try { c = JSON.parse(localStorage.getItem('d')); } catch (e) {}
+  const bar = document.querySelector('#plan .bar');
+  if (c && c.token === token && c.res) {
+    // عرض فوري، والتعديل يُفتح بعد وصول أحدث نسخة حتى لا يُكتب فوقها
+    snap = c.res;
+    await open_(snap, true); lock(true); $('state').textContent = 'جارٍ التحديث…';
+  } else { view('plan'); $('pt').textContent = 'جارٍ التحميل…'; bar.hidden = true; }
+  const t = token;
+  try {
+    const res = await api({action:'load'});
+    if (token !== t) return;
+    const at = ['home','statsp','login'].find(v => v === 'home' ? document.body.classList.contains('home') : !$(v).hidden), pick = $('pdfu').value;
+    await open_(res); bar.hidden = false; lock(false);
+    $('pdfu').value = pick; if (!$('pdfu').value) $('pdfu').value = '';
+    if (at === 'statsp') stats(); else if (at) view(at);
+  } catch (e) {
+    if (token !== t) return;
+    fail(e);
+    if (snap) { $('state').textContent = 'تعذر التحديث، حدّثي الصفحة'; bar.hidden = false; }
+    else $('pt').textContent = 'تعذر التحميل، حدّثي الصفحة';
+  }
+}
 try { const s = JSON.parse(localStorage.getItem('s')); if (s) {
   unit = s.unit; token = s.token;
-  // تبقى في نفس الصفحة أثناء التحميل
-  view('plan'); $('pt').textContent = 'جارٍ التحميل…'; document.querySelector('#plan .bar').hidden = true;
-  open_().then(() => document.querySelector('#plan .bar').hidden = false)
-    .catch(e => { fail(e); if (token) $('pt').textContent = 'تعذر التحميل، حدّثي الصفحة'; });
+  restore();
 } } catch (e) {}
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="pdf.js"></script>
 <script src="calendar.js"></script>
 </body>

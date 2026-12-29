@@ -59,25 +59,12 @@ function doPost(e) {
     // الجلسة محفوظة دائماً حتى تضغط المستخدمة «خروج»
     var unit = props.getProperty('t_' + q.token) || cache.get('t_' + q.token);
     if (!unit) return out({ error: 'انتهت الجلسة، سجلي الدخول من جديد', expired: true });
-    props.setProperty('t_' + q.token, unit);
+    // تُكتب فقط للجلسات القديمة المحفوظة في الكاش: الكتابة في كل طلب تبطئ الخادم
+    if (!props.getProperty('t_' + q.token)) props.setProperty('t_' + q.token, unit);
     if (q.action === 'changePw') return out(changePw_(q, unit, cache));
     if (q.action === 'pushKey') return out({ pub: vapid_().pub });
     if (q.action === 'pushSub') return out(pushSub_(q.endpoint, unit));
-    if (q.action === 'load') {
-      var editor = UNITS.indexOf(unit) > -1;
-      var draft = !editor ? [] : read(sheet('المسودات')).filter(function (r) { return r[0] === unit; });
-      var saved = read(sheet('الخطط'));
-      var rows = draft.length ? draft : saved.filter(function (r) { return r[0] === unit; });
-      var appr = read(sheet('الاعتمادات')), all = seeAll(unit) ? saved : null;
-      // المديرة والسكرتاريا لا تصلهم إلا الخطط المعتمدة
-      if (!editor) {
-        var ok = appr.map(function (r) { return r[0]; });
-        if (all) all = all.filter(function (r) { return ok.indexOf(r[0]) > -1; });
-      }
-      if (!all) appr = appr.filter(function (r) { return r[0] === unit; });
-      return out({ members: editor ? membersOf_(unit) : [], rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr,
-        viewer: seeAll(unit), unread: editor ? notes_().filter(function (n) { return n.to === unit && !n.seen; }).length : 0 });
-    }
+    if (q.action === 'load') return out(load_(unit));
     if (q.action === 'members') {
       if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
       var ml = LockService.getScriptLock(); ml.waitLock(20000);
@@ -154,22 +141,40 @@ function doPost(e) {
         }
       } finally { lock.releaseLock(); }
       if (q.action === 'approve') try { notifyApproval(unit); } catch (err) { console.error(err); }
-      return out({ ok: true, approved: approved, members: membersOf_(unit) });
+      return out({ ok: true, approved: approved, members: q.action === 'approve' ? membersOf_(unit) : undefined });
     }
     return out({ error: 'طلب غير معروف' });
   } catch (err) { return out({ error: 'تعذر تنفيذ الطلب: ' + err.message }); }
+}
+
+// كل بيانات الصفحة في رد واحد
+function load_(unit) {
+  var editor = UNITS.indexOf(unit) > -1;
+  var draft = !editor ? [] : read(sheet('المسودات')).filter(function (r) { return r[0] === unit; });
+  var saved = read(sheet('الخطط'));
+  var rows = draft.length ? draft : saved.filter(function (r) { return r[0] === unit; });
+  var appr = read(sheet('الاعتمادات')), all = seeAll(unit) ? saved : null;
+  // المديرة والسكرتاريا لا تصلهم إلا الخطط المعتمدة
+  if (!editor) {
+    var ok = appr.map(function (r) { return r[0]; });
+    if (all) all = all.filter(function (r) { return ok.indexOf(r[0]) > -1; });
+  }
+  if (!all) appr = appr.filter(function (r) { return r[0] === unit; });
+  return { members: editor ? membersOf_(unit) : [], rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr,
+    viewer: seeAll(unit), unread: editor ? notes_().filter(function (n) { return n.to === unit && !n.seen; }).length : 0 };
 }
 
 function login(q, cache) {
   var email = String(q.email || '').trim().toLowerCase(), key = 'f_' + q.unit + email;
   var fails = Number(cache.get(key) || 0);
   if (fails >= 5) return { error: 'محاولات كثيرة، انتظري ١٠ دقائق' };
-  var ok = users().getDataRange().getDisplayValues().slice(1).some(function (r) {
+  var ok = userRows_().slice(1).some(function (r) {
     return r[0].trim() === q.unit && email && r[1].trim().toLowerCase() === email && r[2] && r[2] === String(q.password);
   });
   if (!ok) { cache.put(key, String(fails + 1), 600); return { error: 'الإيميل أو كلمة المرور غير صحيحة' }; }
   var token = Utilities.getUuid(); PropertiesService.getScriptProperties().setProperty('t_' + token, q.unit);
-  return { token: token };
+  // تُرسل بيانات الصفحة مع الدخول فلا تحتاج طلباً ثانياً
+  return { token: token, data: load_(q.unit) };
 }
 // تغيير كلمة المرور: تُكتب في ورقة المستخدمين وتُنهى جلسات القسم في الأجهزة الأخرى
 function changePw_(q, unit, cache) {
@@ -222,8 +227,11 @@ function users() {
   s.setColumnWidth(4,180);
   return s;
 }
+// ورقة المستخدمين تُقرأ مرة واحدة في الطلب
+var USERS_ = null;
+function userRows_() { return USERS_ || (USERS_ = users().getDataRange().getDisplayValues()); }
 function seeAll(unit) {
-  return users().getDataRange().getDisplayValues().slice(1).some(function (r) { return r[0].trim() === unit && String(r[3]).trim() === 'نعم'; });
+  return userRows_().slice(1).some(function (r) { return r[0].trim() === unit && String(r[3]).trim() === 'نعم'; });
 }
 function read(s) { return s.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; }); }
 // إشعار من لديهن صلاحية الاطلاع. المفاتيح في: Project Settings ← Script Properties
@@ -241,7 +249,11 @@ function notifyApproval(unit) {
 function safe(v) { v = String(v || ''); return /^[=+\-@]/.test(v) ? "'" + v : v; }
 function write(s, unit, mine, n) {
   n = n || HEAD.length;
-  var all = read(s).filter(function (r) { return r[0] !== unit; }).concat(mine).map(function (r) {
+  var rows = read(s);
+  // لا تُكتب الورقة إن لم يتغير شيء في صفوف الوحدة
+  var key = function (list) { return JSON.stringify(list.map(function (r) { var a = []; for (var i = 0; i < n; i++) a.push(String(r[i] || '').replace(/^'/, '')); return a; })); };
+  if (key(rows.filter(function (r) { return r[0] === unit; })) === key(mine)) return;
+  var all = rows.filter(function (r) { return r[0] !== unit; }).concat(mine).map(function (r) {
     var row = r.slice(0, n); while (row.length < n) row.push(''); return row;
   });
   if (all.length) s.getRange(2,1,all.length,n).setNumberFormat('@').setValues(all);

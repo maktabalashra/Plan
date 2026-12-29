@@ -18,3 +18,18 @@ self.addEventListener('notificationclick', e => {
     return mine ? mine.focus() : clients.openWindow(self.registration.scope);
   })());
 });
+
+// الصور والخطوط ومكتبة PDF تُحمّل من الجهاز فوراً وتُحدَّث في الخلفية
+const CACHE = 'plan-static-1';
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url);
+  const keep = r.method === 'GET' && (/\.(png|jpg)$/.test(u.pathname) || /^(fonts\.(googleapis|gstatic)\.com|cdnjs\.cloudflare\.com)$/.test(u.hostname));
+  if (!keep) return;
+  e.respondWith(caches.open(CACHE).then(async c => {
+    const hit = await c.match(r);
+    const net = fetch(r).then(res => { if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res; });
+    if (!hit) return net;
+    e.waitUntil(net.catch(() => {}));
+    return hit;
+  }));
+});
