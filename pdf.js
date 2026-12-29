@@ -5,10 +5,14 @@ async function buildPdf() {
   const W = 1654, H = 2339, L = 90, R = W - 90, TOP = 390, BOTTOM = 2140;
   const boss = !UNITS.includes(unit);
   const src = document.createElement('div');
-  src.innerHTML = boss ? $('print').innerHTML : table(unit, collect());
+  const pick = $('pdfu').hidden ? '' : $('pdfu').value;
+  const rowsOf = u => (u === unit ? collect() : all.filter(r => r[0] === u)).sort((a, b) => isoOf(a).localeCompare(isoOf(b)));
+  const list = pick === '*' ? UNITS.filter(u => rowsOf(u).length) : pick ? [pick] : null;
+  if (list && !list.length) throw new Error('لا توجد خطط للتحميل');
+  src.innerHTML = list ? list.map(u => table(u, rowsOf(u))).join('') : boss ? $('print').innerHTML : table(unit, collect());
   await document.fonts.load('700 30px Tajawal', 'أ'); await document.fonts.load('400 24px Tajawal', 'أ');
   const head = await loadImg('letterhead.jpg'), pages = [];
-  let g, y, name = boss ? 'خطط جميع الوحدات' : unit;
+  let g, y, name = pick && pick !== '*' ? pick : boss || pick ? 'خطط جميع الوحدات' : unit;
   const font = (size, bold) => g.font = `${bold ? 700 : 400} ${size}px Tajawal, sans-serif`;
   const text = (t, x, ty, color = '#5c1620', align = 'center') => { g.fillStyle = color; g.textAlign = align; g.fillText(t, x, ty); };
   function page() {
@@ -20,7 +24,8 @@ async function buildPdf() {
   const room = h => { if (y + h <= BOTTOM) return false; page(); return true; };
   function wrap(t, w) {
     const out = []; let line = '';
-    for (let word of String(t).split(/\s+/)) {
+    for (let word of String(t).split(/[^\S\n]+|(\n)/).filter(Boolean)) {
+      if (word === '\n') { out.push(line); line = ''; continue; }
       if (g.measureText(line ? line + ' ' + word : word).width <= w) { line = line ? line + ' ' + word : word; continue; }
       if (line) out.push(line);
       line = '';
@@ -30,19 +35,19 @@ async function buildPdf() {
   }
   function table_(el) {
     const rows = [...el.rows].map(r => [...r.cells].map(c => c.textContent));
-    const widths = rows[0].map(h => h === 'المهمة' ? 2.4 : h === 'الوحدة' || h === 'المكلف بالمهمة' ? 1.5 : h === 'الهجري' || h === 'الميلادي' ? 1.4 : 1);
+    const widths = rows[0].map(h => h === 'المهمة' ? 2.4 : h === 'الوحدة' || h === 'المكلف بالمهمة' ? 1.5 : h === 'الهجري' ? 1.9 : h === 'الميلادي' || h === 'المستهدف' ? 1.4 : 1.05);
     const total = widths.reduce((a, b) => a + b);
     const row = (cells, isHead) => {
-      font(23, isHead);
-      const lines = cells.map((t, i) => wrap(t, (R - L) * widths[i] / total - 16));
-      const h = Math.max(...lines.map(l => l.length)) * 32 + 20;
-      if (!isHead && room(h)) { row(rows[0], true); font(23); }
+      font(28, isHead);
+      const lines = cells.map((t, i) => wrap(t, (R - L) * widths[i] / total - 10));
+      const h = Math.max(...lines.map(l => l.length)) * 38 + 22;
+      if (!isHead && room(h)) { row(rows[0], true); font(28); }
       let x = R;
       lines.forEach((l, i) => {
         const w = (R - L) * widths[i] / total; x -= w;
         g.fillStyle = isHead ? '#9e1b3f' : 'rgba(255,255,255,.85)'; g.fillRect(x, y, w, h);
         g.strokeStyle = '#d9c5c9'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
-        l.forEach((t, n) => text(t, x + w / 2, y + h / 2 + (n - (l.length - 1) / 2) * 32, isHead ? '#fff' : '#3d2228'));
+        l.forEach((t, n) => text(t, x + w / 2, y + h / 2 + (n - (l.length - 1) / 2) * 38, isHead ? '#fff' : '#3d2228'));
       });
       y += h;
     };
@@ -57,8 +62,8 @@ async function buildPdf() {
       if (x - w < L) { x = R; y += tallest + 20; tallest = 0; }
       if (room(h)) { x = R; tallest = 0; }
       const mid = x - w / 2, after = [...s.childNodes];
-      font(28, true); text(s.querySelector('b').textContent, mid, y + 25);
-      font(24); text(after[2] ? after[2].textContent : '', mid, y + 65);
+      font(32, true); text(s.querySelector('b').textContent, mid, y + 25);
+      font(28); text(after[2] ? after[2].textContent : '', mid, y + 65);
       g.drawImage(pic, mid - pic.width * k / 2, y + 90, pic.width * k, ph);
       text(s.lastChild.textContent, mid, y + 115 + ph);
       x -= w + 20; tallest = Math.max(tallest, h);
@@ -93,7 +98,7 @@ async function buildPdf() {
   if (first) page();
   const doc = new jspdf.jsPDF({unit: 'mm', format: 'a4', compress: true});
   pages.forEach((c, i) => { if (i) doc.addPage(); doc.addImage(c.toDataURL('image/jpeg', .9), 'JPEG', 0, 0, 210, 297); });
-  return {doc, file: `خطة - ${boss ? 'جميع الوحدات' : unit}.pdf`};
+  return {doc, file: `خطة - ${pick === '*' || (!pick && boss) ? 'جميع الوحدات' : pick || unit}.pdf`};
 }
 
 async function doPdf() {

@@ -48,6 +48,14 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 .pend{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .pend span{border:1px dashed #c9a24b;border-radius:10px;padding:12px;text-align:center;background:#fffdf8}
 .seen{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:20px;background:#e6f4ec;color:#1f7a4d;font-weight:700}.seen.no{background:#f3e9e4;color:var(--primary)}
+td{white-space:pre-line}
+.bar #pdfu{width:auto}
+.task textarea{display:block;width:100%;min-height:52px;margin-top:4px;font-weight:400;resize:vertical}
+.done{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.done button{border:1.5px solid var(--line);border-radius:10px;background:#fff;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+.done button[aria-pressed=true]{background:#1f7a4d;color:#fff;border-color:#1f7a4d}.done button[data-s="لم ينفذ"][aria-pressed=true]{background:var(--primary);border-color:var(--primary)}
+.done input{flex:1 1 220px;width:auto}
+.stat-u progress{display:block;width:100%;height:14px;margin:8px 0;accent-color:#1f7a4d}
 #busy{position:fixed;inset:0;margin:auto;width:max-content;height:max-content;max-width:90vw;border:0;border-radius:16px;padding:20px 34px;background:#1f7a4d;color:#fff;font-weight:700;font-size:18px;box-shadow:0 8px 30px rgba(0,0,0,.25);pointer-events:none;z-index:60}
 #mdlg,.mrow{display:grid;gap:8px}#mdlg:not([open]){display:none}#mdlg{width:min(520px,94vw);border:0;border-radius:16px;padding:18px;margin:auto}
 .sigs{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px;break-inside:avoid}
@@ -82,6 +90,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
   <div class="bar">
     <button class="btn light" id="add" onclick="addTask()">إضافة مهمة</button>
     <button class="btn light" id="pdf" onclick="doPdf()">تحميل PDF</button>
+    <select id="pdfu" aria-label="الخطة المطلوب تحميلها" hidden></select>
     <button class="btn light" onclick="logout()">خروج</button>
     <button type="button" class="btn light" onclick="openPw()">تغيير كلمة المرور</button>
     <button type="button" class="btn light" id="mem" onclick="openMembers()"></button>
@@ -89,6 +98,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
     <button class="btn light" id="inbox" onclick="inbox()" hidden></button>
     <button class="btn light" id="send" onclick="compose()" hidden>✍ إرسال ملاحظة لوحدة</button>
     <button class="btn light" id="sentb" onclick="sentNotes()" hidden>متابعة الملاحظات المرسلة</button>
+    <button class="btn light" id="statb" onclick="stats()">الإنجاز</button>
     <button class="btn light" id="bell"></button>
     <span id="state" role="status"></span>
   </div>
@@ -194,7 +204,7 @@ side.innerHTML = '<img class="logo" src="furqan-logo.png" alt="شعار جمعي
 document.body.prepend(side);
 const acts = document.createElement('div');
 acts.className = 'acts'; acts.hidden = true;
-acts.append($('ap'), $('mem'), $('inbox'), $('send'), $('sentb'), $('bell'), document.querySelector('[onclick="openPw()"]'), document.querySelector('[onclick="logout()"]'));
+acts.append($('ap'), $('mem'), $('inbox'), $('statb'), $('send'), $('sentb'), $('bell'), document.querySelector('[onclick="openPw()"]'), document.querySelector('[onclick="logout()"]'));
 side.append(acts);
 document.body.classList.add('hsd-on');
 document.addEventListener('click', e => {
@@ -226,11 +236,14 @@ async function open_() {
   $('add2').hidden = $('add').hidden = $('ap').hidden = $('mine').hidden = $('edit').hidden = boss;
   appr = res.appr || []; members = res.members || [];
   $('mem').hidden = boss;
+  $('statb').innerHTML = svg('M4 20V10M10 20V4M16 20v-7M22 20H2', 'class="bi"') + 'الإنجاز';
   $('mem').innerHTML = svg(ICONS[4], 'class="bi"') + 'أعضاء الوحدة';
   $('sentb').hidden = $('send').hidden = !res.viewer;
   $('inbox').hidden = boss; inboxLabel(res.unread);
   bell();
   $('print').className = boss ? 'show' : '';
+  $('pdfu').hidden = !res.all;
+  $('pdfu').innerHTML = `<option value="">${boss ? 'المعروض حالياً' : 'خطتي'}</option><option value="*">جميع الخطط</option>` + UNITS.filter(u => u !== unit).map(u => `<option>${u}</option>`).join('');
   $('edit').innerHTML = '';
   all = res.all; $('state').textContent = ''; $('others').innerHTML = '';
   $('filter').hidden = !all;
@@ -253,7 +266,7 @@ function render() {
     // القادمة أولاً من الأقرب، ثم السابقة من الأحدث، ثم التي بلا تاريخ
     const rank = d => !d ? 2 : d >= today ? 0 : 1;
     data.sort((a, b) => { const x = isoOf(a), y = isoOf(b); return rank(x) - rank(y) || (rank(x) === 1 ? y.localeCompare(x) : x.localeCompare(y)); });
-    html = data.length ? `<div class="scroll"><table><tr>${['الوحدة', ...HEAD].map(h => `<th>${h}</th>`).join('')}</tr>${data.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` + UNITS.filter(u => data.some(r => r[0] === u) && signs(u)).map(u => `<h3>اعتماد ${u}</h3>${signs(u)}`).join('') : '<p>لا توجد مهام معتمدة أو مضافة في هذه الفترة.</p>';
+    html = data.length ? `<div class="scroll"><table><tr>${['الوحدة', ...HEAD].map(h => `<th>${h}</th>`).join('')}</tr>${data.map(r => `<tr>${r.slice(0, 9).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` + UNITS.filter(u => data.some(r => r[0] === u) && signs(u)).map(u => `<h3>اعتماد ${u}</h3>${signs(u)}`).join('') : '<p>لا توجد مهام معتمدة أو مضافة في هذه الفترة.</p>';
   } else {
     const others = UNITS.filter(u => u !== unit), pend = others.filter(u => !data.some(r => r[0] === u) && !signs(u));
     html = others.filter(u => !pend.includes(u)).map(u => table(u, data.filter(r => r[0] === u))).join('')
@@ -391,7 +404,7 @@ function trim(c) {
 }
 function table(u, rows) {
   return `<h2>${u}</h2><div class="scroll">` + (rows.length
-    ? `<table><tr>${HEAD.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.slice(1).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`
+    ? `<table><tr>${HEAD.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.slice(1, 9).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`
     : `<p>${UNITS.includes(unit) ? 'لم تُضف مهام بعد.' : signs(u) ? 'لا توجد مهام في هذه الفترة.' : 'لم تُعتمد الخطة بعد.'}</p>`) + '</div>' + (rows.length ? signs(u) : '');
 }
 function addTask(r) {
@@ -406,8 +419,9 @@ function addTask(r) {
     const v = String(r[i] || ''), all = v && !items.includes(v) ? items.concat(v) : items;
     return `<label>${label}<select data-i="${i}"><option value="">اختاري</option>${all.map(x => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}${other ? `<option value="${OTHER}">${other}</option>` : ''}</select><span class="oth" hidden><input aria-label="${label}" placeholder="اكتبي هنا"></span></label>`;
   };
-  c.innerHTML = f(1,'المهمة') + `<label>التاريخ (ميلادي)<input type="date" data-i="3" value="${iso}"></label>` + f(5,'المكلف بالمهمة') + pick(6,'مكان الإقامة',lists.places,'أخرى…') + pick(7,'عدد الساعات',HOURS,'كتابة يدوية…')
-    + f(8,'المستهدف') + '<div class="foot"><div class="when"></div><button type="button" class="del">حذف المهمة</button></div>';
+  c.innerHTML = f(1,'المهمة') + `<label>التاريخ (ميلادي)<input type="date" data-i="3" value="${iso}"></label>` + `<label>المكلف بالمهمة<textarea data-i="5" rows="2" placeholder="Enter لاسم آخر">${esc(r[5])}</textarea></label>` + pick(6,'مكان الإقامة',lists.places,'أخرى…') + pick(7,'عدد الساعات',HOURS,'كتابة يدوية…')
+    + f(8,'المستهدف') + `<div class="done"><input type="hidden" data-i="9" value="${esc(r[9])}"><button type="button" data-s="تم التنفيذ">✓ تم التنفيذ</button><button type="button" data-s="لم ينفذ">✗ لم ينفذ</button><input data-i="10" aria-label="سبب عدم التنفيذ" placeholder="السبب" value="${esc(r[10])}"></div>`
+    + '<div class="foot"><div class="when"></div><button type="button" class="del">حذف المهمة</button></div>';
   const show = () => {
     const d = dates(c.querySelector('[type=date]').value);
     c.querySelector('.when').textContent = d[0] ? `${d[0]} — ${d[2]} — ${d[1]}` : '';
@@ -417,21 +431,27 @@ function addTask(r) {
     const who = c.querySelector('[data-i="5"]');
     who.insertAdjacentHTML('afterend', memberList());
     who.nextElementSibling.onchange = e => {
-      const m = members[e.target.value], names = who.value.split(' - ').filter(Boolean);
-      if (m && !names.includes(m[1])) who.value = names.concat(m[1]).join(' - ');
+      const m = members[e.target.value], names = who.value.split('\n').filter(Boolean);
+      if (m && !names.includes(m[1])) who.value = names.concat(m[1]).join('\n');
       e.target.value = ''; changed();
     };
   }
+  const st = c.querySelector('[data-i="9"]'), paint = () => {
+    c.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === st.value));
+    c.querySelector('[data-i="10"]').hidden = st.value !== 'لم ينفذ';
+  };
+  c.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { st.value = st.value === b.dataset.s ? '' : b.dataset.s; paint(); changed(0); });
+  paint();
   c.oninput = () => { show(); changed(); };
   c.querySelector('.del').onclick = e => { const b = e.target; if (b.dataset.sure) { c.remove(); changed(0); } else { b.dataset.sure = 1; b.textContent = 'تأكيد الحذف'; } };
   show(); $('rows').appendChild(c);
   if (isNew) c.querySelector('input').focus();
 }
 function collect() {
-  return [...document.querySelectorAll('#rows .task')].filter(c => [...c.querySelectorAll('input,select')].some(x => x.value.trim())).map(c => {
+  return [...document.querySelectorAll('#rows .task')].filter(c => [...c.querySelectorAll('input,select,textarea')].some(x => x.value.trim())).map(c => {
     const v = i => { const x = c.querySelector(`[data-i="${i}"]`).value; return (x === OTHER ? c.querySelector(`[data-i="${i}"] + .oth input`).value : x).trim(); }, iso = v(3), d = dates(iso);
     // الميلادي يُحفظ بصيغة 2027-01-17 ليبقى قابلاً للتعديل
-    return [unit, v(1), d[0], iso, d[2], v(5), v(6), v(7), v(8)];
+    return [unit, v(1), d[0], iso, d[2], v(5), v(6), v(7), v(8), v(9), v(9) === 'لم ينفذ' ? v(10) : ''];
   });
 }
 const memberList = () => `<select aria-label="أعضاء الوحدة" style="display:block;width:100%;margin-top:6px"><option value="">من أعضاء الوحدة…</option>${members.map((m, i) => `<option value="${i}">${esc(m[1])} — ${esc(m[2])}</option>`).join('')}</select>`;
@@ -458,6 +478,18 @@ async function saveMembers() {
     const rows = collect(); if (rows.length) { $('edit').innerHTML = ''; rows.forEach(addTask); }
   } catch (e) { busy(); $('merr').textContent = e.message; }
   $('msave').disabled = false;
+}
+function stats() {
+  const own = UNITS.includes(unit) ? collect() : [];
+  const units = all ? UNITS : [unit];
+  const card = (title, rows) => {
+    const done = rows.filter(r => r[9] === 'تم التنفيذ').length, not = rows.filter(r => r[9] === 'لم ينفذ'), pc = rows.length ? Math.round(done * 100 / rows.length) : 0;
+    return `<div class="nt stat-u"><b>${esc(title)} — ${pc}٪</b><progress max="100" value="${pc}"></progress>المهام: ${rows.length} · المنفذ: ${done} · لم ينفذ: ${not.length} · المتبقي: ${rows.length - done - not.length}${not.map(r => `<br>✗ ${esc(r[1])}: ${esc(r[10] || 'لم يُذكر السبب')}`).join('')}</div>`;
+  };
+  const lists_ = units.map(u => [u, u === unit ? own : all.filter(r => r[0] === u)]);
+  $('nh').textContent = 'الإنجاز'; $('nsend').hidden = true;
+  $('nb').innerHTML = (all ? card('جميع الوحدات', lists_.flatMap(x => x[1])) : '') + lists_.map(x => card(x[0], x[1])).join('');
+  $('ndlg').showModal();
 }
 function openPw() { $('pform').reset(); $('perr').textContent = ''; $('pdlg').showModal(); }
 $('pform').onsubmit = async e => {

@@ -123,9 +123,9 @@ function doPost(e) {
       if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
       var lock = LockService.getScriptLock(); lock.waitLock(20000);
       try {
-        var mine = q.rows.map(function (r) { return [unit].concat(r.slice(1, HEAD.length).map(safe)); });
+        var mine = q.rows.map(function (r) { return [unit].concat(r.slice(1, 11).map(safe)); });
         var approved = false;
-        if (q.action === 'draft') write(sheet('المسودات'), unit, mine);
+        if (q.action === 'draft') write(sheet('المسودات'), unit, mine, 11);
         else {
           var plain = function (rows) { return JSON.stringify(rows.map(function (r) { return r.slice(0, HEAD.length).map(function (v) { return String(v).replace(/^'/, ''); }); })); };
           var changed = plain(read(sheet('الخطط')).filter(function (r) { return r[0] === unit; })) !== plain(mine);
@@ -147,7 +147,8 @@ function doPost(e) {
             remember_(unit, signs.length ? signs : read(a).filter(function (r) { return r[0] === unit; }));
             write(a, unit, [], 6);
           }
-          write(sheet('الخطط'), unit, mine); write(sheet('المسودات'), unit, []);
+          sheet('الخطط').getRange(1,10,1,2).setValues([['الإنجاز','سبب عدم التنفيذ']]);
+          write(sheet('الخطط'), unit, mine, 11); write(sheet('المسودات'), unit, [], 11);
           if (signs.length) write(a, unit, signs, 6);
           approved = read(a).some(function (r) { return r[0] === unit; });
         }
