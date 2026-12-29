@@ -37,7 +37,9 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 #filter{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0 14px}
 #filter label{margin:0;flex:1 1 170px}
 #note{color:var(--primary);font-weight:700;margin-bottom:10px}
-#ap{background:var(--text);color:#fff}
+#ap{background:var(--primary);color:#fff}
+#busy{position:fixed;inset:0;margin:auto;width:max-content;height:max-content;max-width:90vw;border:0;border-radius:16px;padding:20px 34px;background:#1f7a4d;color:#fff;font-weight:700;font-size:18px;box-shadow:0 8px 30px rgba(0,0,0,.25);pointer-events:none;z-index:60}
+#mdlg,.mrow{display:grid;gap:8px}#mdlg:not([open]){display:none}#mdlg{width:min(520px,94vw);border:0;border-radius:16px;padding:18px;margin:auto}
 .sigs{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px;break-inside:avoid}
 .sig{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:#fff;color:var(--text);text-align:center}
 .sig img,#dlg .pv{display:block;max-width:100%;object-fit:contain;margin:4px auto}
@@ -72,6 +74,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
     <button class="btn light" id="pdf" onclick="doPdf()">تحميل PDF</button>
     <button class="btn light" onclick="logout()">خروج</button>
     <button type="button" class="btn light" onclick="openPw()">تغيير كلمة المرور</button>
+    <button type="button" class="btn light" id="mem" onclick="openMembers()"></button>
     <button class="btn" id="ap" onclick="openApprove()">✔ اعتماد الخطة</button>
     <button class="btn light" id="inbox" onclick="inbox()" hidden></button>
     <button class="btn light" id="send" onclick="compose()" hidden>✍ إرسال ملاحظة لوحدة</button>
@@ -92,6 +95,15 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 </section>
 </div>
 <div id="msg" hidden></div>
+<div id="busy" popover="manual" role="status"></div>
+<dialog id="mdlg">
+  <h2>أعضاء الوحدة</h2>
+  <div id="mlist"></div>
+  <button type="button" class="btn light" onclick="memberRow()">+ إضافة عضوة</button>
+  <p id="merr" role="alert"></p>
+  <button type="button" class="btn" id="msave" onclick="saveMembers()">حفظ</button>
+  <button type="button" class="btn light" onclick="$('mdlg').close()">إغلاق</button>
+</dialog>
 <dialog id="ndlg">
   <h2 id="nh"></h2>
   <div id="nb"></div>
@@ -118,7 +130,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
   <button type="button" class="btn light" onclick="$('dlg').close()">إلغاء</button>
 </dialog>
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbx2Ielf4IQOfyFZ6pTjgSOUjuMbVVH0X1qpIHoNI7_TtNtB_3DUlSG2zHj56cnOMdkBwg/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxcXkPSrPIqVCVl22v8jlAEZtxE6BqjgFjED9jen9Ya6QbVuIjVFnPitz3vDb3CrgMVsw/exec';
 const BOSS = 'مديرة مكتب إشراف الداخل';
 const SEC = 'السكرتاريا';
 const UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات'];
@@ -141,6 +153,15 @@ function dates(iso) {
 const now = dates(new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10));
 $('today').textContent = now[0] + '، ' + now[2] + ' — ' + now[1];
 function say(t) { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(timer); timer = setTimeout(() => $('msg').hidden = true, 3500); }
+let busyT, members = [];
+function busy(t, ms) {
+  const b = $('busy'); clearTimeout(busyT);
+  if (!b.showPopover) return say(t);
+  if (b.matches(':popover-open')) b.hidePopover();
+  if (!t) return;
+  b.textContent = t; b.showPopover();
+  if (ms) busyT = setTimeout(() => b.hidePopover(), ms);
+}
 const HOME = [...document.querySelectorAll('.wrap>.vision, #cal, .wrap>.grp-t, #units')];
 function view(v) {
   HOME.forEach(e => e.hidden = v !== 'home');
@@ -188,7 +209,9 @@ async function open_() {
   view('plan'); dirty = false;
   $('pt').textContent = boss ? 'خطط جميع الوحدات' : 'خطة ' + unit;
   $('add2').hidden = $('add').hidden = $('ap').hidden = $('mine').hidden = $('edit').hidden = boss;
-  appr = res.appr || [];
+  appr = res.appr || []; members = res.members || [];
+  $('mem').hidden = boss;
+  $('mem').innerHTML = svg(ICONS[4], 'class="bi"') + 'أعضاء الوحدة';
   $('send').hidden = !res.viewer;
   $('inbox').hidden = boss; inboxLabel(res.unread);
   bell();
@@ -230,14 +253,15 @@ function save() {
   clearTimeout(later);
   if (saving) return saving.then(() => dirty && token ? save() : undefined);
   const n = changes, rows = collect();
+  busy('جارٍ الحفظ…');
   saving = api({action:'save', rows}).then(res => {
     if (!res.approved) appr = appr.filter(a => a[0] !== unit);
     status();
     $('note').hidden = true;
-    if (n === changes) { dirty = false; $('state').textContent = 'تم الحفظ ✓'; }
+    if (n === changes) { dirty = false; $('state').textContent = 'تم الحفظ ✓'; busy('تم الحفظ ✓', 1500); }
     render();
   }).catch(e => {
-    fail(e); $('state').textContent = 'لم يُحفظ، ستُعاد المحاولة';
+    busy(); fail(e); $('state').textContent = 'لم يُحفظ، ستُعاد المحاولة';
     if (token) { clearTimeout(later); later = setTimeout(save, 8000); }
   }).finally(() => saving = null);
   return saving;
@@ -256,7 +280,10 @@ function openApprove() {
   if (!collect().length) return say('أضيفي مهمة واحدة على الأقل');
   $('signers').innerHTML = $('derr').textContent = '';
   const old = appr.filter(a => a[0] === unit);
-  if (old.length) old.forEach(a => addSigner(a[1], a[2], a[3], a[5])); else addSigner();
+  const last = members.filter(m => m[5] === 'نعم');
+  if (old.length) old.forEach(a => addSigner(a[1], a[2], a[3], a[5]));
+  else if (last.length) last.forEach(m => addSigner(m[1], m[2], m[3], m[4]));
+  else addSigner();
   $('dlg').showModal();
 }
 function addSigner(name, title, img, size) {
@@ -292,6 +319,16 @@ function addSigner(name, title, img, size) {
   clear.onclick = () => { reset(); f.querySelector('[type=file]').value = ''; };
   remove.onclick = () => { if ($('signers').children.length > 1) f.remove(); };
   reset(); if (img) picture(img);
+  if (members.length) {
+    const l = document.createElement('label');
+    l.innerHTML = 'اختاري من أعضاء الوحدة' + memberList();
+    l.firstElementChild.onchange = e => {
+      const m = members[e.target.value]; if (!m) return;
+      f.querySelector('.n').value = m[1]; f.querySelector('.t').value = m[2];
+      range.value = Number(m[4]) || 110; reset(); if (m[3]) picture(m[3]);
+    };
+    f.prepend(l);
+  }
   $('signers').appendChild(f);
 }
 async function approve() {
@@ -308,6 +345,7 @@ async function approve() {
     const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
     appr = appr.filter(a => a[0] !== unit).concat(list.map(s => [unit, s.name, s.title, s.img, day, s.size]));
     dirty = false; $('note').hidden = true; $('state').textContent = 'تم الاعتماد ✓';
+    if (r.members) members = r.members; busy('تم الاعتماد ✓', 1800);
     status(); render(); $('dlg').close();
   } catch (e) { $('derr').textContent = e.message; if (dirty) changed(); }
   $('ok').disabled = false;
@@ -349,8 +387,17 @@ function addTask(r) {
   const show = () => {
     const d = dates(c.querySelector('[type=date]').value);
     c.querySelector('.when').textContent = d[0] ? `${d[0]} — ${d[2]} — ${d[1]}` : '';
-    c.querySelectorAll('select').forEach(s => s.nextElementSibling.hidden = s.value !== OTHER);
+    c.querySelectorAll('.oth').forEach(o => o.hidden = o.previousElementSibling.value !== OTHER);
   };
+  if (members.length) {
+    const who = c.querySelector('[data-i="5"]');
+    who.insertAdjacentHTML('afterend', memberList());
+    who.nextElementSibling.onchange = e => {
+      const m = members[e.target.value], names = who.value.split(' - ').filter(Boolean);
+      if (m && !names.includes(m[1])) who.value = names.concat(m[1]).join(' - ');
+      e.target.value = ''; changed();
+    };
+  }
   c.oninput = () => { show(); changed(); };
   c.querySelector('.del').onclick = e => { const b = e.target; if (b.dataset.sure) { c.remove(); changed(0); } else { b.dataset.sure = 1; b.textContent = 'تأكيد الحذف'; } };
   show(); $('rows').appendChild(c);
@@ -362,6 +409,31 @@ function collect() {
     // الميلادي يُحفظ بصيغة 2027-01-17 ليبقى قابلاً للتعديل
     return [unit, v(1), d[0], iso, d[2], v(5), v(6), v(7), v(8)];
   });
+}
+const memberList = () => `<select aria-label="أعضاء الوحدة" style="display:block;width:100%;margin-top:6px"><option value="">من أعضاء الوحدة…</option>${members.map((m, i) => `<option value="${i}">${esc(m[1])} — ${esc(m[2])}</option>`).join('')}</select>`;
+function memberRow(name, title) {
+  const d = document.createElement('div'); d.className = 'mrow';
+  d.innerHTML = `<label>الاسم<input class="mn" value="${esc(name)}"></label><label>المسمى الوظيفي<input class="mt" value="${esc(title)}"></label><button type="button" class="del">حذف</button><hr>`;
+  d.querySelector('.del').onclick = () => d.remove();
+  $('mlist').appendChild(d);
+}
+function openMembers() {
+  $('mlist').innerHTML = $('merr').textContent = '';
+  if (members.length) members.forEach(m => memberRow(m[1], m[2])); else memberRow();
+  $('mdlg').showModal();
+}
+async function saveMembers() {
+  const list = [...$('mlist').children].map(d => ({name: d.querySelector('.mn').value.trim(), title: d.querySelector('.mt').value.trim()})).filter(m => m.name || m.title);
+  if (list.some(m => !m.name || !m.title)) return $('merr').textContent = 'أكملي الاسم والمسمى لكل عضوة';
+  $('msave').disabled = true; busy('جارٍ الحفظ…');
+  try {
+    const r = await api({action:'members', members: list});
+    if (!r.members) throw new Error('لم يتم الحفظ، تأكدي من تحديث الخادم');
+    members = r.members; $('mdlg').close(); busy('تم الحفظ ✓', 1500);
+    // تحديث القوائم المنسدلة في المهام
+    const rows = collect(); if (rows.length) { $('edit').innerHTML = ''; rows.forEach(addTask); }
+  } catch (e) { busy(); $('merr').textContent = e.message; }
+  $('msave').disabled = false;
 }
 function openPw() { $('pform').reset(); $('perr').textContent = ''; $('pdlg').showModal(); }
 $('pform').onsubmit = async e => {
@@ -377,7 +449,7 @@ $('pform').onsubmit = async e => {
 };
 async function logout() {
   if (dirty && token) { await save(); if (dirty) return say('لم تُحفظ آخر التعديلات، تأكدي من الإنترنت ثم أعيدي المحاولة'); }
-  clearTimeout(later); all = null; appr = []; $('dlg').close(); $('ndlg').close(); $('pdlg').close(); $('from').value = $('to').value = '';
+  clearTimeout(later); all = null; appr = []; $('dlg').close(); $('ndlg').close(); $('pdlg').close(); $('mdlg').close(); busy(); members = []; $('from').value = $('to').value = '';
   // إبطال الجلسة في الخادم
   if (token) fetch(API_URL, {method:'POST', keepalive:true, body:JSON.stringify({action:'logout', token})}).catch(() => {});
   token = ''; localStorage.removeItem('s'); document.querySelector('#plan .bar').hidden = false; home();

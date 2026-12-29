@@ -382,7 +382,7 @@ img.vsig{display:block;margin:0 auto;max-height:44px;max-width:120px}
 .tile:active{transform:none}
 
 /* ===== التنسيق «الرسمي الهادئ» ===== */
-:root{--bg:#F6F5F3;--line:#E6E2DE;--text:#1E1A1B;--muted:#6B6361;--radius:12px;--tint:#F5E9EB}
+:root{--bg:#F6F5F3;--line:#E6E2DE;--text:#5c1620;--muted:#6B6361;--radius:12px;--tint:#F5E9EB}
 body,.topbar,input,select,textarea{font-family:'IBM Plex Sans Arabic','Tajawal','Segoe UI',Tahoma,sans-serif}
 :where(.idoc,.certificate){font-family:'Tajawal','Segoe UI',Tahoma,sans-serif}
 

@@ -75,8 +75,22 @@ function doPost(e) {
         if (all) all = all.filter(function (r) { return ok.indexOf(r[0]) > -1; });
       }
       if (!all) appr = appr.filter(function (r) { return r[0] === unit; });
-      return out({ rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr,
+      return out({ members: editor ? membersOf_(unit) : [], rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr,
         viewer: seeAll(unit), unread: editor ? myNotes(unit).filter(function (r) { return r[4] !== 'نعم'; }).length : 0 });
+    }
+    if (q.action === 'members') {
+      if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
+      var ml = LockService.getScriptLock(); ml.waitLock(20000);
+      try {
+        var old = membersOf_(unit);
+        var list = (q.members || []).map(function (m) {
+          var name = safe(String(m.name || '').trim()), title = safe(String(m.title || '').trim());
+          var was = old.filter(function (o) { return o[1] === name; })[0] || [];
+          return [unit, name, title, was[3] || '', was[4] || '', was[5] || ''];
+        }).filter(function (m) { return m[1]; });
+        write(membersSheet_(), unit, list, 6);
+      } finally { ml.releaseLock(); }
+      return out({ members: membersOf_(unit) });
     }
     if (q.action === 'note') {
       var to = String(q.to || ''), text = String(q.text || '').trim().slice(0, 2000);
@@ -120,14 +134,18 @@ function doPost(e) {
           // أي تعديل على الخطة يلغي اعتمادها السابق
           var a = sheet('الاعتمادات');
           if (!a.getRange(1,6).getValue()) a.getRange(1,6).setValue('حجم التوقيع');
-          if (changed || signs.length) write(a, unit, [], 6);
+          // تُحفظ التواقيع قبل إلغاء الاعتماد حتى لا تُطلب من جديد
+          if (changed || signs.length) {
+            remember_(unit, signs.length ? signs : read(a).filter(function (r) { return r[0] === unit; }));
+            write(a, unit, [], 6);
+          }
           write(sheet('الخطط'), unit, mine); write(sheet('المسودات'), unit, []);
           if (signs.length) write(a, unit, signs, 6);
           approved = read(a).some(function (r) { return r[0] === unit; });
         }
       } finally { lock.releaseLock(); }
       if (q.action === 'approve') try { notifyApproval(unit); } catch (err) { console.error(err); }
-      return out({ ok: true, approved: approved });
+      return out({ ok: true, approved: approved, members: membersOf_(unit) });
     }
     return out({ error: 'طلب غير معروف' });
   } catch (err) { return out({ error: 'تعذر تنفيذ الطلب: ' + err.message }); }
@@ -161,6 +179,27 @@ function changePw_(q, unit, cache) {
   var props = PropertiesService.getScriptProperties(), all = props.getProperties();
   Object.keys(all).forEach(function (k) { if (k.indexOf('t_') === 0 && k !== 't_' + q.token && all[k] === unit) props.deleteProperty(k); });
   return { changed: true };
+}
+function membersSheet_() {
+  var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('الأعضاء');
+  if (s) return s;
+  s = ss.insertSheet('الأعضاء');
+  s.getRange(1,1,1,6).setValues([['الوحدة','الاسم','المسمى الوظيفي','التوقيع','حجم التوقيع','آخر من اعتمد']]);
+  s.setRightToLeft(true).setFrozenRows(1);
+  return s;
+}
+function membersOf_(unit) { return read(membersSheet_()).filter(function (r) { return r[0] === unit; }); }
+// signs: الوحدة، الاسم، المسمى، التوقيع، التاريخ، الحجم
+function remember_(unit, signs) {
+  if (!signs.length) return;
+  var list = membersOf_(unit);
+  list.forEach(function (m) { m[5] = ''; });
+  signs.forEach(function (x) {
+    var m = list.filter(function (o) { return o[1] === String(x[1]).replace(/^'/, ''); })[0];
+    if (!m) list.push(m = [unit, x[1]]);
+    m[2] = x[2]; m[3] = x[3]; m[4] = x[5]; m[5] = 'نعم';
+  });
+  write(membersSheet_(), unit, list, 6);
 }
 // ورقة المستخدمين: تضيف عمود الصلاحية وصف السكرتاريا مرة واحدة
 function users() {
