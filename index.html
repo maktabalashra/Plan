@@ -334,15 +334,38 @@ $('login').onsubmit = async e => {
   e.preventDefault(); $('go').disabled = true;
   $('go').textContent = 'جارٍ الدخول…';
   try { const r = await api({action:'login', unit, email:$('em').value, password:$('pw').value}); token = r.token; tokens = {[office]: token};
-    // مديرة شؤون المكاتب تدخل المكتبين بالإيميل وكلمة المرور نفسها
-    if (unit === MGR && URLS.h) try { office = 'h'; token = ''; tokens.h = (await api({action:'login', unit, email:$('em').value, password:$('pw').value})).token; }
-      catch (x) { say('تعذر دخول الحوية: ' + x.message); } finally { office = 'd'; token = tokens.d; }
-    remember(); await open_(r.data); }
+    const email = $('em').value, password = $('pw').value;
+    remember(); await open_(r.data);
+    // مديرة شؤون المكاتب: المكتب الثاني يُفتح في الخلفية حتى لا تنتظره
+    if (unit === MGR && URLS.h) loginOther(email, password); }
   catch (x) { fail(x); }
   $('go').disabled = false; $('go').textContent = 'دخول';
 };
 // آخر نسخة محفوظة في الجهاز: تُعرض فوراً ثم تُحدَّث من الخادم
 let snap = null;
+// نسخة كل مكتب محفوظة لوحدها حتى يكون التنقل فورياً بدون تداخل
+let cache = {};
+function prefetch(done) {
+  if (unit !== MGR) return;
+  Object.entries(tokens).forEach(([o, t]) => { if (o !== office) fetch(URLS[o], {method:'POST', body:JSON.stringify({action:'load', token: t})}).then(r => r.json()).then(r => { if (!r.error && tokens[o] === t) { cache[o] = r; if (done) done(); } }).catch(() => {}); });
+}
+async function loginOther(email, password) {
+  const mine = tokens.d;
+  try {
+    const r = await (await fetch(URLS.h, {method:'POST', body:JSON.stringify({action:'login', unit: MGR, email, password})})).json();
+    if (r.error) throw new Error(r.error);
+    if (tokens.d !== mine) return;
+    tokens.h = r.token; cache.h = r.data; remember(); officeTabs();
+    if (!$('statsp').hidden) drawStats();
+    if (canPush() && Notification.permission === 'granted') subscribe().catch(() => {});
+  } catch (e) { say('تعذر دخول الحوية: ' + e.message); }
+}
+// يُفرغ الشاشة من بيانات المكتب السابق
+function clearPlan() {
+  all = null; appr = []; members = []; busy = [];
+  ['print','others','edit','mine'].forEach(i => $(i).innerHTML = '');
+  $('filter').hidden = $('pdfu').hidden = true; $('note').hidden = true; $('state').textContent = '';
+}
 const remember = () => localStorage.setItem('s', JSON.stringify({unit, token, office, tokens}));
 function officeTabs() {
   let box = $('offices');
@@ -350,7 +373,7 @@ function officeTabs() {
   box.innerHTML = unit === MGR && tokens.h ? Object.keys(OFFICES).map(o => `<button type="button" class="${o === office ? 'btn' : 'del'}" data-office="${o}">${OFFICES[o]}</button>`).join('') : '';
   box.querySelectorAll('button').forEach(b => b.onclick = () => {
     if (b.dataset.office === office) return;
-    office = b.dataset.office; token = tokens[office]; all = null; appr = []; snap = null; localStorage.removeItem('d'); remember(); restore();
+    office = b.dataset.office; token = tokens[office]; clearPlan(); snap = null; localStorage.removeItem('d'); remember(); restore();
   });
 }
 function keep(part) {
@@ -361,7 +384,7 @@ const lock = on => ['edit','add','add2','ap','mem'].forEach(i => $(i).inert = on
 async function open_(data, cached) {
   const mineToken = token, res = data || await api({action:'load'});
   if (token !== mineToken) return;
-  if (!cached) { snap = res; keep(); }
+  if (!cached) { snap = res; cache[office] = res; keep(); }
   const rows = res.rows, boss = !UNITS.includes(unit);
   if (res.lists && res.lists.places.length) lists.places = res.lists.places;
   lists.exclusive = (res.lists && res.lists.exclusive) || []; busy = res.busy || [];
@@ -729,9 +752,7 @@ async function saveMembers() {
   $('msave').disabled = false;
 }
 const num = n => n.toLocaleString('ar-SA-u-nu-arab', {useGrouping: false});
-function stats() {
-  const own = UNITS.includes(unit) ? collect() : [];
-  const data = (all ? UNITS : [unit]).map(u => [u, u === unit ? own : all.filter(r => r[0] === u)]);
+function report(data, withBars) {
   const today = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
   const count = rows => {
     const n = rows.length, done = rows.filter(r => r[9] === 'تم التنفيذ').length, not = rows.filter(r => r[9] === 'لم ينفذ');
@@ -743,12 +764,27 @@ function stats() {
   const end = total.pc + total.pn;
   const ring = `<div class="ring" role="img" aria-label="نسبة الإنجاز ${num(total.pc)}٪" style="background:${total.n ? `conic-gradient(#1f7a4d 0 ${total.pc}%,#7a1f2b 0 ${end}%,#e6dcd6 0)` : '#e6dcd6'}"><b>${num(total.pc)}٪</b></div>
     <div class="key"><span style="--k:#1f7a4d">المنفذ ${num(total.done)}</span><span style="--k:#7a1f2b">لم ينفذ ${num(total.not.length)}</span><span style="--k:#e6dcd6">المتبقي ${num(total.rest)}</span></div>`;
-  const bars = all ? data.map(([u, rows]) => { const c = count(rows); return `<div class="brow"><span>${esc(u)}</span><div class="track"><i style="width:${c.pc}%;background:#1f7a4d"></i><i style="width:${c.pn}%;background:#7a1f2b"></i></div><b>${c.n ? num(c.pc) + '٪' : '—'}</b></div>`; }).join('') : '';
+  const bars = withBars ? data.map(([u, rows]) => { const c = count(rows); return `<div class="brow"><span>${esc(u)}</span><div class="track"><i style="width:${c.pc}%;background:#1f7a4d"></i><i style="width:${c.pn}%;background:#7a1f2b"></i></div><b>${c.n ? num(c.pc) + '٪' : '—'}</b></div>`; }).join('') : '';
   const withTasks = data.filter(x => x[1].length).map(x => [x[0], count(x[1]).pc]).sort((a, b) => b[1] - a[1]);
   const top = withTasks.length > 1 && withTasks[0][1] > withTasks[withTasks.length - 1][1] ? `<p>الأعلى إنجازاً: ${esc(withTasks[0][0])} (${num(withTasks[0][1])}٪) · الأقل: ${esc(withTasks[withTasks.length - 1][0])} (${num(withTasks[withTasks.length - 1][1])}٪)</p>` : '';
   const details = data.filter(x => x[1].length).map(([u, rows]) => { const c = count(rows); return `<div class="nt"><b>${esc(u)}</b><br>المهام: ${num(c.n)} · المنفذ: ${num(c.done)} · لم ينفذ: ${num(c.not.length)} · المتبقي: ${num(c.rest)}${c.not.map(r => `<div class="alert no"><b>✗ لم ينفذ: ${esc(r[1])}</b>السبب: ${esc(r[10] || 'لم يُذكر')}</div>`).join('')}${c.late.map(r => `<div class="alert late"><b>⚠ ${esc(r[1])}</b>فات موعدها ولم تُحدَّد حالتها</div>`).join('')}</div>`; }).join('');
-  $('sb').innerHTML = ring + bars + '<h3>التحليل</h3>' + (total.n ? `<p>أُنجز ${num(total.done)} من ${num(total.n)} (${num(total.pc)}٪)، وفات موعد ${num(total.late.length)} دون تحديد حالتها.</p>` + top + details : '<p>لا توجد مهام بعد.</p>');
-  view('statsp'); scrollTo(0, 0);
+  return ring + bars + '<h3>التحليل</h3>' + (total.n ? `<p>أُنجز ${num(total.done)} من ${num(total.n)} (${num(total.pc)}٪)، وفات موعد ${num(total.late.length)} دون تحديد حالتها.</p>` + top + details : '<p>لا توجد مهام بعد.</p>');
+}
+// مديرة شؤون المكاتب: الداخل أولاً ثم الحوية في صفحة واحدة
+function drawStats() {
+  if (unit === MGR && tokens.h) {
+    $('sb').innerHTML = Object.keys(OFFICES).map(o => {
+      const list = o === office ? all : cache[o] && cache[o].all;
+      return `<h2 style="margin-top:32px;border-bottom:3px solid var(--primary)">${OFFICES[o]}</h2>` + (list ? report(UNITS.map(u => [u, list.filter(r => r[0] === u)]), true) : '<p>جارٍ التحميل…</p>');
+    }).join('');
+    return;
+  }
+  const own = UNITS.includes(unit) ? collect() : [];
+  $('sb').innerHTML = report((all ? UNITS : [unit]).map(u => [u, u === unit ? own : all.filter(r => r[0] === u)]), !!all);
+}
+function stats() {
+  drawStats(); view('statsp'); scrollTo(0, 0);
+  prefetch(() => { if (!$('statsp').hidden) drawStats(); });
 }
 function openPw() { $('pform').reset(); $('perr').textContent = ''; $('pdlg').showModal(); }
 $('pform').onsubmit = async e => {
@@ -773,7 +809,7 @@ async function logout() {
   clearTimeout(later); all = null; appr = []; $('dlg').close(); $('ndlg').close(); $('pdlg').close(); $('mdlg').close(); members = []; $('from').value = $('to').value = '';
   // إبطال الجلسة في الخادم
   if (token) Object.entries(tokens).forEach(([o, t]) => fetch(URLS[o], {method:'POST', keepalive:true, body:JSON.stringify({action:'logout', token: t})}).catch(() => {}));
-  tokens = {};
+  tokens = {}; cache = {};
   token = ''; snap = null; lock(false); localStorage.removeItem('s'); localStorage.removeItem('d'); document.querySelector('#plan .bar').hidden = false; home();
 }
 // ===== التطبيق والإشعارات =====
@@ -860,11 +896,12 @@ async function restore() {
   let c = null;
   try { c = JSON.parse(localStorage.getItem('d')); } catch (e) {}
   const bar = document.querySelector('#plan .bar');
-  if (c && c.token === token && c.res) {
+  const saved = cache[office] || (c && c.token === token && c.res);
+  if (saved) {
     // عرض فوري، والتعديل يُفتح بعد وصول أحدث نسخة حتى لا يُكتب فوقها
-    snap = c.res;
+    snap = saved;
     await open_(snap, true); lock(true);
-  } else { view('plan'); $('pt').textContent = 'جارٍ التحميل…'; bar.hidden = true; }
+  } else { view('plan'); $('pt').textContent = 'جارٍ تحميل ' + OFFICES[office] + '…'; officeTabs(); bar.hidden = true; }
   const t = token;
   try {
     const res = await api({action:'load'});
@@ -873,6 +910,7 @@ async function restore() {
     await open_(res); bar.hidden = false; lock(false);
     $('pdfu').value = pick; if (!$('pdfu').value) $('pdfu').value = '';
     if (at === 'statsp') stats(); else if (at) view(at);
+    prefetch();
   } catch (e) {
     if (token !== t) return;
     fail(e);
