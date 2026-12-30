@@ -60,3 +60,18 @@
   body.menu-open .hsd{visibility:visible;transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
   .hsd a{flex-direction:row;gap:10px;padding:11px 10px;font-size:15px;text-align:right}
 }
+
+@media screen and (max-width:820px){
+  /* القائمة بنفس ترتيب اللابتوب */
+  .hsd nav{margin-top:20px;text-align:right}
+  .hsd nav small{display:block;padding:12px 10px;color:#c9a24b;font-weight:700;text-align:right}
+  /* رؤيتنا أصغر */
+  body .vision{padding:14px 10px;font-size:14px}
+  body .vision b{font-size:18px}
+  /* المكاتب أولاً ثم المواعيد */
+  body.home .wrap{display:flex;flex-direction:column}
+  body.home .wrap>.grp-t,body.home .wrap>.grid{order:1}
+  body.home .wrap>#cal{order:2}
+  /* زر القائمة يبقى أعلى الصفحة ولا ينزل مع التمرير */
+  .menu-btn{position:absolute}
+}
