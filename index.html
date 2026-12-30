@@ -272,25 +272,13 @@ function view(v) {
   document.querySelectorAll('.hsd [data-u]').forEach(a => a.hidden = !!token);
   document.querySelectorAll('.wrap>.grid [data-u]').forEach(a => a.hidden = !!token && (a.dataset.u !== unit || (unit !== MGR && a.dataset.o !== office)));
   const mine = document.querySelector('.hsd [data-plan]');
-  if ($('punits') && !token) { $('punits').hidden = true; chosen = ''; }
+  if (!token) chosen = '';
   mine.hidden = !token; document.querySelector('.hsd .acts').hidden = !token; mine.toggleAttribute('aria-current', v === 'plan');
 }
 function home() { view('home'); }
-// الوحدات في القائمة الجانبية: لمن لها صلاحية الاطلاع على الخطط ('' = كل الخطط)
+// اختيار الخطة من القائمة المنسدلة ('' = خطتي، أو كل الخطط للمديرة والسكرتاريا، '*' = جميع الخطط)
 let chosen = '';
-function unitLinks() {
-  let box = $('punits');
-  if (!box) {
-    box = document.createElement('div'); box.id = 'punits';
-    document.querySelector('.hsd [data-plan]').after(box);
-    box.onclick = e => {
-      const a = e.target.closest('[data-pick]'); if (!a) return;
-      e.preventDefault(); chosen = a.dataset.pick; view('plan'); render(); scrollTo(0, 0);
-    };
-  }
-  box.hidden = !token || !all;
-  box.innerHTML = ['', ...UNITS.filter(u => u !== unit)].map(u => `<a href="#" data-pick="${u}"${u === chosen ? ' aria-current="true"' : ''}>${svg(u ? icon(u) : ICONS[3], '')}${u || 'كل الخطط'}</a>`).join('');
-}
+$('pdfu').onchange = () => { chosen = $('pdfu').value; render(); };
 // الأماكن المحجوزة للوحدات الأخرى
 let busy = [];
 const normPlace = v => String(v || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
@@ -378,7 +366,7 @@ async function loginOther(email, password) {
 }
 // يُفرغ الشاشة من بيانات المكتب السابق
 function clearPlan() {
-  all = null; appr = []; members = []; busy = [];
+  all = null; appr = []; members = []; busy = []; chosen = '';
   ['print','others','edit','mine'].forEach(i => $(i).innerHTML = '');
   $('filter').hidden = $('pdfu').hidden = true; $('note').hidden = true; $('state').textContent = '';
 }
@@ -421,8 +409,8 @@ async function open_(data, cached) {
   $('inbox').hidden = boss; inboxLabel(res.unread);
   if (!cached) bell(); else painted(false);
   $('print').className = boss ? 'show' : '';
-  $('pdfu').hidden = true;
-  $('pdfu').innerHTML = `<option value="">${boss ? 'المعروض حالياً' : 'خطتي'}</option><option value="*">جميع الخطط</option>` + UNITS.filter(u => u !== unit).map(u => `<option>${u}</option>`).join('');
+  $('pdfu').hidden = !res.all;
+  $('pdfu').innerHTML = (boss ? '<option value="">جميع الخطط</option>' : '<option value="">خطتي</option><option value="*">جميع الخطط</option>') + UNITS.filter(u => u !== unit).map(u => `<option>${u}</option>`).join('');
   $('edit').innerHTML = '';
   all = res.all; $('state').textContent = ''; $('others').innerHTML = '';
   $('filter').hidden = !all;
@@ -437,7 +425,6 @@ const isoOf = r => (String(r[3]).match(/\d{4}-\d\d-\d\d/) || [''])[0];
 // المهمة الممتدة تُحفظ «من إلى»، وتاريخ نهايتها هو الأخير
 const endOf = r => (String(r[3]).match(/\d{4}-\d\d-\d\d/g) || ['']).pop();
 function render() {
-  unitLinks();
   if (!all) return;
   const boss = !UNITS.includes(unit), from = $('from').value, to = $('to').value, today = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
   // خطة الوحدة الحالية تُؤخذ من الشاشة حتى تظهر آخر التعديلات
@@ -455,13 +442,15 @@ function render() {
       + (pend.length ? `<div class="pendbox"><h3>وحدات لم تُعتمد خطتها بعد (${pend.length})</h3><p class="pend">${pend.map(u => `<span>${u}</span>`).join(' ')}</p></div>` : '');
   }
   // وحدة محددة من القائمة: خطتها وحدها
-  if (chosen) {
+  // «جميع الخطط» لمن لها خطة: خطتها ثم خطط بقية الوحدات
+  if (chosen === '*') { if ($('mode').value !== 'near') html = table(unit, data.filter(r => r[0] === unit)) + html; }
+  else if (chosen) {
     const own = data.filter(r => r[0] === chosen), has = all.some(r => r[0] === chosen) || signs(chosen);
     html = !has ? `<div class="pendbox"><h3>${chosen}</h3><p>لا توجد خطة</p></div>` : own.length || (!from && !to) ? table(chosen, own) : '<p>لا توجد مهام في هذه الفترة.</p>';
   }
   if (!boss) ['edit','mine','views','add2'].forEach(i => $(i).hidden = !!chosen);
   $('pdfu').value = chosen;
-  $('pdf').hidden = boss && !!chosen && !all.some(r => r[0] === chosen) && !signs(chosen);
+  $('pdf').hidden = boss && !!chosen && chosen !== '*' && !all.some(r => r[0] === chosen) && !signs(chosen);
   $(boss ? 'print' : 'others').innerHTML = html;
 }
 $('mode').onchange = $('from').onchange = $('to').onchange = render;
