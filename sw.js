@@ -24,11 +24,12 @@ self.addEventListener('notificationclick', e => {
 const CACHE = 'plan-static-1';
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
-  const keep = r.method === 'GET' && (/\.(png|jpg)$/.test(u.pathname) || /^(fonts\.(googleapis|gstatic)\.com|cdnjs\.cloudflare\.com)$/.test(u.hostname));
+  const own = u.origin === location.origin && /(\/|\.(html|css|js|webmanifest))$/.test(u.pathname);
+  const keep = r.method === 'GET' && (own || /\.(png|jpg)$/.test(u.pathname) || /^(fonts\.(googleapis|gstatic)\.com|cdnjs\.cloudflare\.com)$/.test(u.hostname));
   if (!keep) return;
   e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(r);
-    const net = fetch(r).then(res => { if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res; });
+    const net = (own ? fetch(r.url, {cache: 'no-cache'}) : fetch(r)).then(res => { if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res; });
     if (!hit) return net;
     e.waitUntil(net.catch(() => {}));
     return hit;

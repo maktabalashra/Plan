@@ -49,3 +49,14 @@
 
 @media(min-width:900px){.hsd{overflow-y:auto}.hsd small{display:block;padding:12px 12px 2px;color:#c9a24b;font-weight:700}}
 .hsd small[hidden]{display:none}
+
+/* الجوال: القائمة مخفية وتنفتح بزر ☰ */
+.menu-btn{display:none}
+@media screen and (max-width:820px){
+  body.hsd-on{padding-right:0}
+  body.hsd-on .topbar{padding-left:60px}
+  .menu-btn{display:block;position:fixed;top:10px;left:10px;z-index:41;width:44px;height:44px;border:0;border-radius:10px;background:#54121f;color:#fff;font-size:24px;cursor:pointer}
+  .hsd{width:250px;max-width:80vw;z-index:40;visibility:hidden;transform:translateX(100%);transition:transform .2s,visibility .2s}
+  body.menu-open .hsd{visibility:visible;transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+  .hsd a{flex-direction:row;gap:10px;padding:11px 10px;font-size:15px;text-align:right}
+}

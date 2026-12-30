@@ -19,3 +19,18 @@
   // الصفحة الرئيسية
   ['units', 'units-h'].forEach(id => { const grid = document.getElementById(id); fold(grid.previousElementSibling, [grid]); });
 })();
+
+// زر القائمة في الجوال
+(function () {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'menu-btn'; b.textContent = '☰';
+  b.setAttribute('aria-label', 'القائمة'); b.setAttribute('aria-expanded', 'false');
+  document.body.append(b);
+  const set = open => { document.body.classList.toggle('menu-open', open); b.setAttribute('aria-expanded', open); };
+  // مرحلة الالتقاط: حتى تنقفل القائمة ولو أوقف عنصرٌ آخر انتشار الضغطة
+  document.addEventListener('click', e => {
+    if (e.target === b) return set(!document.body.classList.contains('menu-open'));
+    if (!e.target.closest('.hsd') || e.target.closest('a,button')) set(false);
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
+})();
