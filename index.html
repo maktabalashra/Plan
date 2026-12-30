@@ -334,7 +334,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-u]:not(small),[data-home],[data-plan]'); if (!el) return;
   e.preventDefault();
   if (el.matches('[data-home]')) return home();
-  if (token) return view('plan'); // داخلة مسبقاً: ترجع لخطتها
+  if (token) { chosen = ''; view('plan'); return render(); } // داخلة مسبقاً: ترجع لخطتها
   unit = el.dataset.u; office = el.dataset.o; tokens = {};
   if (!URLS[office]) return say('مكتب الحوية لم يُربط بعد');
   $('lt').textContent = 'دخول ' + unit + (unit === MGR ? '' : ' — ' + OFFICES[office]); $('login').reset(); view('login');
@@ -459,6 +459,7 @@ function render() {
     const own = data.filter(r => r[0] === chosen), has = all.some(r => r[0] === chosen) || signs(chosen);
     html = !has ? `<div class="pendbox"><h3>${chosen}</h3><p>لا توجد خطة</p></div>` : own.length || (!from && !to) ? table(chosen, own) : '<p>لا توجد مهام في هذه الفترة.</p>';
   }
+  if (!boss) ['edit','mine','views','add2'].forEach(i => $(i).hidden = !!chosen);
   $('pdfu').value = chosen;
   $('pdf').hidden = boss && !!chosen && !all.some(r => r[0] === chosen) && !signs(chosen);
   $(boss ? 'print' : 'others').innerHTML = html;
