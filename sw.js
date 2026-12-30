@@ -31,7 +31,12 @@ self.addEventListener('fetch', e => {
     const hit = await c.match(r);
     const net = (own ? fetch(r.url, {cache: 'no-cache'}) : fetch(r)).then(res => { if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res; });
     if (!hit) return net;
+    // ملفات الموقع: الأحدث أولاً، والمحفوظة إذا تأخر الاتصال أكثر من ثانيتين
+    if (own) { e.waitUntil(net.catch(() => {})); return Promise.race([net.then(res => res.ok ? res : hit).catch(() => hit), new Promise(done => setTimeout(done, 2000, hit))]); }
     e.waitUntil(net.catch(() => {}));
     return hit;
   }));
 });
+
+// النسخة الجديدة تعمل مباشرة
+self.addEventListener('install', () => self.skipWaiting());
