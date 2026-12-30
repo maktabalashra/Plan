@@ -73,3 +73,16 @@
   paint();
   new MutationObserver(paint).observe(document.body, {childList: true, subtree: true});
 })();
+
+// اللابتوب: «إخفاء القائمة» أسفلها، وزر ☰ يرجّعها
+(function () {
+  const side = document.querySelector('.hsd'), show = document.querySelector('.menu-btn');
+  const hide = document.createElement('button');
+  hide.type = 'button'; hide.className = 'hide-btn'; hide.textContent = 'إخفاء القائمة';
+  side.append(hide);
+  const set = off => { document.body.classList.toggle('side-off', off); try { localStorage.setItem('side', off ? 'off' : ''); } catch (e) {} };
+  hide.onclick = () => set(true);
+  show.addEventListener('click', () => set(false));
+  document.addEventListener('click', e => { if (e.target === show) set(false); }, true);
+  try { set(localStorage.getItem('side') === 'off'); } catch (e) {}
+})();
