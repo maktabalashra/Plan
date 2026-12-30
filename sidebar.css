@@ -68,10 +68,8 @@
   /* رؤيتنا أصغر */
   body .vision{padding:14px 10px;font-size:14px}
   body .vision b{font-size:18px}
-  /* المكاتب أولاً ثم المواعيد */
-  body.home .wrap{display:flex;flex-direction:column}
-  body.home .wrap>.grp-t,body.home .wrap>.grid{order:1}
-  body.home .wrap>#cal{order:2}
+  /* أسماء الوحدات في القائمة الجانبية فقط */
+  body.home .wrap>.grp-t,body.home .wrap>.grid{display:none!important}
   /* زر القائمة يبقى أعلى الصفحة ولا ينزل مع التمرير */
   .menu-btn{position:absolute}
 }
