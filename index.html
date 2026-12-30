@@ -74,8 +74,7 @@ th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:v
 #edit.tbl .done input{grid-column:1/-1;font-size:11px;border-color:var(--line)}
 #edit.tbl .foot{display:contents}
 #edit.tbl .del{grid-column:10;padding:0;border-radius:0;background:transparent;align-items:center;cursor:pointer}
-#edit.tbl .del::before{content:"✕";font-size:14px}
-#edit.tbl .del[data-sure]{background:var(--primary);color:#fff}#edit.tbl .del[data-sure]::before{content:"حذف؟";font-size:11px}
+#edit.tbl .del .ic{margin:0}
 #edit.tbl .when{display:none}
 .task .clash{grid-column:1/-1;margin:0;font-size:16px}
 .task .clash:empty{display:none}
@@ -672,7 +671,7 @@ function addTask(r) {
   paint();
   c.oninput = () => { show(); const t = mark(c); if (t) say(t); changed(); };
   c.querySelector('[data-i="3"]').addEventListener('input', () => pending = c);
-  c.querySelector('.del').onclick = e => { const b = e.target; if (b.dataset.sure) { c.remove(); changed(0); } else { b.dataset.sure = 1; b.textContent = 'تأكيد الحذف'; } };
+  c.querySelector('.del').onclick = () => { if (confirm('هل أنتِ متأكدة من حذف هذه المهمة؟')) { c.remove(); changed(0); } };
   show(); mark(c); $('rows').appendChild(c);
   fit(c);
   c.querySelectorAll('[type=date]').forEach(i => i.onclick = () => { if ($('edit').classList.contains('tbl') && i.showPicker) try { i.showPicker(); } catch (e) {} });
