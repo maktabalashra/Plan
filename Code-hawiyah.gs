@@ -140,6 +140,11 @@ function doPost(e) {
 
 // كل بيانات الصفحة في رد واحد
 function load_(unit) {
+  // كل ورقة تُقرأ مرة واحدة فقط أثناء التحميل
+  MEMO_ = {};
+  try { return build_(unit); } finally { MEMO_ = null; }
+}
+function build_(unit) {
   var editor = UNITS.indexOf(unit) > -1;
   var draft = !editor ? [] : read(sheet('المسودات')).filter(function (r) { return r[0] === unit; });
   var saved = read(sheet('الخطط'));
@@ -226,11 +231,24 @@ function addMgr_(s) {
 }
 // ورقة المستخدمين تُقرأ مرة واحدة في الطلب
 var USERS_ = null;
-function userRows_() { return USERS_ || (USERS_ = users().getDataRange().getDisplayValues()); }
+function userRows_() {
+  if (USERS_) return USERS_;
+  var v = SpreadsheetApp.getActive().getSheetByName('المستخدمين').getDataRange().getDisplayValues();
+  // التهيئة (عمود الصلاحية وصف المديرة) تعمل فقط إذا كانت ناقصة
+  var ready = v[0][3] && v.some(function (r) { return r[0].trim() === MGR; });
+  return USERS_ = ready ? v : users().getDataRange().getDisplayValues();
+}
 function seeAll(unit) {
   return userRows_().slice(1).some(function (r) { return r[0].trim() === unit && String(r[3]).trim() === 'نعم'; });
 }
-function read(s) { return s.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; }); }
+var MEMO_ = null;
+function read(s) {
+  var k = MEMO_ && s.getName();
+  if (MEMO_ && MEMO_[k]) return MEMO_[k];
+  var rows = s.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; });
+  if (MEMO_) MEMO_[k] = rows;
+  return rows;
+}
 // إشعار من لديهن صلاحية الاطلاع. المفاتيح في: Project Settings ← Script Properties
 function notes_() {
   return sheet('الملاحظات').getDataRange().getDisplayValues()
