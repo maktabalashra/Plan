@@ -34,3 +34,44 @@
   }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
 })();
+
+// رموز مرسومة لأزرار الموقع
+(function () {
+  const ICON = {
+    'دخول': 'M14 4h5v16h-5M4 12h11M11 8l4 4-4 4',
+    'خروج': 'M10 4H5v16h5M9 12h11M16 8l4 4-4 4',
+    'رجوع': 'M5 12h14M13 6l6 6-6 6',
+    'تغيير كلمة المرور': 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3',
+    'إرسال ملاحظات': 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+    'إرسال': 'M21 3L10 14M21 3l-7 18-4-7-7-4z',
+    'متابعة الملاحظات المرسلة': 'M2 12c5-9 15-9 20 0-5 9-15 9-20 0zM12 9a3 3 0 100 6 3 3 0 000-6z',
+    'إضافة': 'M12 5v14M5 12h14',
+    'تحميل PDF': 'M12 4v11M7 11l5 5 5-5M5 20h14',
+    'اعتماد': 'M5 13l5 5L19 7',
+    'تم الاطلاع': 'M5 13l5 5L19 7',
+    'حفظ': 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
+    'إغلاق': 'M6 6l12 12M18 6L6 18',
+    'إلغاء': 'M6 6l12 12M18 6L6 18',
+    'حذف': 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+    'مسح': 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+    'بطاقات': 'M4 4h16v7H4zM4 13h16v7H4z',
+    'جدول': 'M4 5h16v14H4zM4 10h16M10 5v14'
+  };
+  const style = document.createElement('style');
+  style.textContent = '.ic{width:18px;height:18px;flex:none;display:inline-block;vertical-align:-4px;margin-inline-end:6px}.hsd .acts .btn,.hsd .acts #ap{display:flex;align-items:center}.hsd .acts .ic{width:21px;height:21px;margin:0}';
+  document.head.append(style);
+  // الأطول أولاً حتى لا تأخذ «إرسال ملاحظات» رمز «إرسال»
+  const names = Object.keys(ICON).sort((a, b) => b.length - a.length);
+  function paint() {
+    document.querySelectorAll('button:not(.tile):not(.menu-btn):not([data-s]):not([data-c])').forEach(b => {
+      if (b.querySelector('svg')) return;
+      const text = b.textContent.replace(/^[\s✔✓✍▤▦+]+/, '');
+      const name = names.find(n => text.startsWith(n));
+      if (!name) return;
+      b.textContent = text;
+      b.insertAdjacentHTML('afterbegin', '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICON[name] + '"/></svg>');
+    });
+  }
+  paint();
+  new MutationObserver(paint).observe(document.body, {childList: true, subtree: true});
+})();

@@ -179,7 +179,7 @@ td{white-space:pre-line}
     <button type="button" class="btn light" id="mem" onclick="openMembers()"></button>
     <button class="btn" id="ap" onclick="openApprove()">✔ اعتماد الخطة</button>
     <button class="btn light" id="inbox" onclick="inbox()" hidden></button>
-    <button class="btn light" id="send" onclick="compose()" hidden>✍ إرسال ملاحظة لوحدة</button>
+    <button class="btn light" id="send" onclick="compose()" hidden>إرسال ملاحظات</button>
     <button class="btn light" id="sentb" onclick="sentNotes()" hidden>متابعة الملاحظات المرسلة</button>
     <button class="btn light" id="statb" onclick="stats()">الإنجاز</button>
     <button class="btn light" id="bell"></button>
@@ -877,7 +877,7 @@ async function sentNotes() {
   } catch (e) { $('nb').textContent = e.message; }
 }
 function compose() {
-  $('nh').textContent = 'إرسال ملاحظة'; $('nsend').hidden = false;
+  $('nh').textContent = 'إرسال ملاحظات'; $('nsend').hidden = false;
   $('nb').innerHTML = `<label>الوحدة<select id="nto"><option value="">اختاري</option>${UNITS.filter(u => u !== unit).map(u => `<option>${u}</option>`).join('')}</select></label><label>الملاحظة<textarea id="ntx" rows="5" maxlength="2000"></textarea></label>`;
   $('ndlg').showModal();
 }
