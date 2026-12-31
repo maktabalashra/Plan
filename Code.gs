@@ -214,7 +214,9 @@ function checkPin_(unit, name, pin) {
   for (; i < rows.length; i++) if (rows[i][0] === unit && plainName_(rows[i][1]) === name) break;
   var r = rows[i];
   if (r && pin) {
-    if (r[3] ? r[3] === hashPin_(unit, name, pin) : r[2] === pin) { cache.remove(key); return r[3] ? { ok: true } : { setPin: true, row: i + 2 }; }
+    // مفتاح الجهاز: يغني عن كتابة الرقم في نفس الجهاز، ويبطل إذا تغيّر الرقم
+    var device = r[3] ? hashPin_(unit, name, 'device|' + r[3]) : '';
+    if (r[3] ? (pin === device || r[3] === hashPin_(unit, name, pin)) : r[2] === pin) { cache.remove(key); return r[3] ? { ok: true, key: device } : { setPin: true, row: i + 2 }; }
   }
   cache.put(key, String(fails + 1), 600);
   return { error: 'الرقم السري غير صحيح' };
@@ -233,20 +235,23 @@ function harvestPin_(unit, q) {
 }
 // الوحدة لا ترى من حصادها إلا ما يخص صاحبة الرقم الصحيح
 function harvest_(unit, q) {
-  var week = String(q.week || ''), name = plainName_(q.name), editor = UNITS.indexOf(unit) > -1, open = false;
+  var week = String(q.week || ''), name = plainName_(q.name), editor = UNITS.indexOf(unit) > -1, open = false, key;
   if (editor) {
     ensurePins_(unit);
     if (name) {
       var c = checkPin_(unit, name, String(q.pin || ''));
       if (c.error) return c;
       if (c.setPin) return { setPin: true };
-      open = true;
+      open = true; key = c.key;
     }
   }
   var rows = read(harvestSheet_()).filter(function (r) { return r[1] === week; });
-  return { week: week,
+  var viewer = seeAll(unit);
+  return { week: week, key: key,
+    // أسماء موظفات الوحدات لقائمة البحث
+    staff: viewer ? read(membersSheet_()).filter(function (r) { return !editor || r[0] !== unit; }).map(function (r) { return [r[0], plainName_(r[1])]; }) : null,
     rows: open ? rows.filter(function (r) { return r[0] === unit && plainName_(r[2]) === name; }) : [],
-    all: seeAll(unit) ? rows.filter(function (r) { return !editor || r[0] !== unit; }) : null };
+    all: viewer ? rows.filter(function (r) { return !editor || r[0] !== unit; }) : null };
 }
 // يستبدل حصاد موظفة واحدة في أسبوع واحد فقط، ولا يمس غيره
 function harvestSave_(unit, q) {
