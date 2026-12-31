@@ -61,7 +61,7 @@
   const show_ = v => v ? arNum(v).replace('.', '٫') : arNum(0);
 
   async function open(w) {
-    week = w; data = null;
+    week = window.harvestWeek = w; data = null;
     draw();
     try {
       await send();
@@ -166,7 +166,11 @@
       row.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { hrs.value = show_(limit(num(hrs.value) + Number(b.dataset.s))); touch(); });
       hrs.onfocus = () => hrs.select();
       hrs.onchange = () => { hrs.value = show_(limit(num(hrs.value))); touch(); };
-      row.querySelector('.del').onclick = () => { row.remove(); touch(); };
+      row.querySelector('.del').onclick = () => {
+        const filled = [...row.querySelectorAll('textarea')].some(t => t.value.trim()) || num(row.querySelector('.hsel').value);
+        if (filled && !confirm('متأكدة من حذف هذا العمل من الحصاد؟')) return;
+        row.remove(); touch();
+      };
       const areas = [...row.querySelectorAll('textarea')];
       const fit = () => areas.forEach(t => { t.style.height = ''; t.style.height = t.scrollHeight + 'px'; });
       areas.forEach(t => t.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); q('#hadd').click(); } });
@@ -239,7 +243,7 @@
   btn.onclick = e => {
     e.preventDefault();
     recall(); pickU = pickN = '';
-    view('harvestp'); scrollTo(0, 0); open(thisWeek());
+    view('harvestp'); scrollTo(0, 0); open(window.resumeWeek || thisWeek()); window.resumeWeek = '';
   };
   // عند مغادرة الصفحة لا يبقى الرقم السري ولا البيانات
   new MutationObserver(() => {
