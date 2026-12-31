@@ -13,7 +13,7 @@
 
   const dlg = $('harvestp'); // صفحة الحصاد
 
-  let week, data, weeks, who = '', pin = '', pickU = '', pickN = '';
+  let week, data, weeks, inside = false, who = '', pin = '', pickU = '', pickN = '';
   // الدخول المحفوظة في هذا الجهاز (لكل وحدة) حتى «خروج»
   const saved = () => { try { return JSON.parse(localStorage.getItem('hv:' + unit)) || {}; } catch (e) { return {}; } };
   const keepLogin = v => { try { v ? localStorage.setItem('hv:' + unit, JSON.stringify(v)) : localStorage.removeItem('hv:' + unit); } catch (e) {} };
@@ -79,7 +79,7 @@
       // تعديل لم يصل للخادم بعد: يبقى ظاهراً
       const waiting = queue.get(unit + '|' + week + '|' + who);
       if (waiting) r.rows = waiting.rows.map(x => [unit, week, who, ...x]);
-      data = r; weeks = r.weeks; draw();
+      data = r; weeks = r.weeks; inside = !!who; draw();
       if (waiting) { note('استرجعنا المسودة، جارٍ حفظها…'); send(); }
     } catch (e) {
       if (!token) return;
@@ -87,11 +87,14 @@
       // النت مقطوع ومعها مسودة: تظهر لها وتكمل عليها
       const draft = who && saved().who === who && queue.get(unit + '|' + week + '|' + who);
       if (draft && e instanceof TypeError) {
-        keys.set(unit + who, pin);
+        keys.set(unit + who, pin); inside = true;
         data = {rows: draft.rows.map(x => [unit, week, who, ...x]), all: null}; draw();
         note('لا يوجد اتصال، هذه المسودة المحفوظة'); later(8000); return;
       }
       if (!who) return void (dlg.querySelector('#hbody').textContent = e.message);
+      // داخلة من قبل وتعذر التحميل: تبقى داخلة
+      if (inside && !/الرقم السري|رقمك السري|محاولات/.test(e.message)) return void (dlg.querySelector('#hbody').textContent = e.message);
+      inside = false;
       // رقم خاطئ: ترجع لشاشة الدخول مع سبب الرفض
       if (/الرقم السري غير صحيح/.test(e.message)) keepLogin(null);
       pin = ''; const wrong = who; who = '';
@@ -102,20 +105,23 @@
   }
 
   function draw() {
+    const locked = editor() && !inside; // قبل الدخول: شاشة الدخول فقط
     const old = past(), list = old ? [...new Set([week, ...archived()])].sort().reverse() : [];
     dlg.innerHTML = `<h2>الحصاد — ${esc(editor() ? unit : OFFICES[office])}</h2>
-      <div class="htabs"><button type="button" data-t="now" aria-pressed="${!old}">الحصاد الأسبوعي</button><button type="button" data-t="old" aria-pressed="${old}">أرشيف الحصاد</button></div>
+      ${locked ? '' : `<div class="htabs"><button type="button" data-t="now" aria-pressed="${!old}">الحصاد الأسبوعي</button><button type="button" data-t="old" aria-pressed="${old}">أرشيف الحصاد</button></div>
       ${old ? `<label>الأسبوع<select id="hweek">${list.map(w => `<option value="${w}"${w === week ? ' selected' : ''}>${esc(span(w))}</option>`).join('')}</select></label>`
-        : `<div class="hwk">${esc(span(week))}<br><small>${esc(dates(week)[1])} – ${esc(dates(shift(week, 6))[1])}</small></div>`}
+        : `<div class="hwk">${esc(span(week))}<br><small>${esc(dates(week)[1])} – ${esc(dates(shift(week, 6))[1])}</small></div>`}`}
       <div id="hbody">جارٍ التحميل…</div>`;
+    if (!locked) {
     dlg.querySelector('[data-t=now]').onclick = () => open(thisWeek());
     dlg.querySelector('[data-t=old]').onclick = () => open(archived()[0] || shift(thisWeek(), -7));
     if (old) dlg.querySelector('#hweek').onchange = e => open(e.target.value);
+    }
     if (!data) return;
     const body = dlg.querySelector('#hbody');
     body.innerHTML = '';
     if (editor()) mine(body);
-    if (data.all) others(body);
+    if (data.all && (!locked || !members.length)) others(body);
   }
 
   // إدخال الموظفة: اسمها ثم رقمها السري
@@ -131,7 +137,7 @@
       box.firstElementChild.onsubmit = e => {
         e.preventDefault();
         who = box.querySelector('#hwho').value; pin = digits(box.querySelector('#hpin').value);
-        open(week);
+        open(thisWeek());
       };
       return;
     }
@@ -202,7 +208,7 @@
     total();
   }
 
-  async function logoutMine() { await send(); keys.delete(unit + who); keepLogin(null); who = pin = ''; open(week); }
+  async function logoutMine() { await send(); keys.delete(unit + who); keepLogin(null); who = pin = ''; inside = false; open(thisWeek()); }
 
   // أول دخول بالرمز المؤقت: تختار رقمها الخاص
   function newPin() {
@@ -283,14 +289,14 @@
 
   btn.onclick = e => {
     e.preventDefault();
-    recall(); pickU = pickN = ''; weeks = null;
+    recall(); pickU = pickN = ''; weeks = null; inside = false;
     view('harvestp'); scrollTo(0, 0); open(window.resumeWeek || thisWeek()); window.resumeWeek = '';
   };
   // عند مغادرة الصفحة لا يبقى الرقم السري ولا البيانات
   new MutationObserver(() => {
     btn.toggleAttribute('aria-current', !dlg.hidden);
     // تحديث الخطة في الخلفية يخفي الصفحة للحظة ثم يعيدها: لا نمسح إلا إذا بقيت مخفية
-    if (dlg.hidden) setTimeout(() => { if (dlg.hidden) { send(); who = pin = ''; data = null; dlg.innerHTML = ''; } });
+    if (dlg.hidden) setTimeout(() => { if (dlg.hidden) { send(); who = pin = ''; inside = false; data = null; dlg.innerHTML = ''; } });
   }).observe(dlg, {attributes: true, attributeFilter: ['hidden']});
   document.addEventListener('visibilitychange', () => { if (document.hidden) send(); });
   // «خروج» من الموقع يحاول الحفظ وينسى الدخول، والمسودة تبقى إن تعذر
