@@ -24,12 +24,14 @@ var SITE_DEFAULT = [['إجازة الفصل الدراسي الأول','2026-12-
   }
   draw(); setInterval(draw, 60000);
   setInterval(function () {
-    if (!target) return;
+    if (!target || box.hidden || document.hidden) return;
     var left = target - Date.now();
     if (left <= 0) return draw();
     var v = [Math.floor(left / 864e5), Math.floor(left / 36e5) % 24, Math.floor(left / 6e4) % 60, Math.floor(left / 1e3) % 60];
     [].forEach.call(box.querySelectorAll('.nums b'), function (b, i) { b.textContent = num(v[i]); });
   }, 1000);
+  // طلب المواعيد مرة كل ساعة على الأكثر بدل كل فتح
+  try { if (Date.now() - Number(localStorage.getItem('site_cal_at')) < 36e5) return; localStorage.setItem('site_cal_at', Date.now()); } catch (e) {}
   fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'siteGet' }) })
     .then(function (r) { return r.json(); }).then(function (o) {
       if (!o.ok || !o.data) return;

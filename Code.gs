@@ -59,10 +59,10 @@ function doPost(e) {
     var props = PropertiesService.getScriptProperties();
     if (q.action === 'logout') { props.deleteProperty('t_' + q.token); cache.remove('t_' + q.token); return out({ ok: true }); }
     // الجلسة محفوظة دائماً حتى تضغط المستخدمة «خروج»
-    var unit = props.getProperty('t_' + q.token) || cache.get('t_' + q.token);
+    var stored = props.getProperty('t_' + q.token), unit = stored || cache.get('t_' + q.token);
     if (!unit) return out({ error: 'انتهت الجلسة، سجلي الدخول من جديد', expired: true });
     // تُكتب فقط للجلسات القديمة المحفوظة في الكاش: الكتابة في كل طلب تبطئ الخادم
-    if (!props.getProperty('t_' + q.token)) props.setProperty('t_' + q.token, unit);
+    if (!stored) props.setProperty('t_' + q.token, unit);
     if (q.action === 'changePw') return out(changePw_(q, unit, cache));
     if (q.action === 'pushKey') return out({ pub: vapid_().pub });
     if (q.action === 'pushSub') return out(pushSub_(q.endpoint, unit));
@@ -89,11 +89,12 @@ function doPost(e) {
       if (!seeAll(unit)) return out({ error: 'ليست لديك صلاحية إرسال الملاحظات' });
       if (UNITS.indexOf(to) < 0 || to === unit || !text) return out({ error: 'اختاري الوحدة واكتبي الملاحظة' });
       var lk = LockService.getScriptLock(); lk.waitLock(20000);
-      try { sheet('الملاحظات').appendRow([to, Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd'), unit, safe(text), 'لا']); }
+      try { sheet('الملاحظات').appendRow([to, Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd'), unit, safe(text), 'لا']); SpreadsheetApp.flush(); bump_('الملاحظات'); }
       finally { lk.releaseLock(); }
       try { notify([to], 'ملاحظة واردة', 'وصلتكم ملاحظة من ' + (unit === MGR ? MGR : OFFICE)); } catch (err) { console.error(err); }
       return out({ ok: true });
     }
+    if (q.action === 'notes' || q.action === 'sent') CACHE_ = true;
     if (q.action === 'notes') return out({ notes: notes_().filter(function (n) { return n.to === unit; }).reverse() });
     if (q.action === 'sent') {
       if (!seeAll(unit)) return out({ error: 'ليست لديك صلاحية الاطلاع' });
@@ -108,14 +109,21 @@ function doPost(e) {
         ns.getRange(1, 6).setValue('تاريخ الاطلاع');
         ns.getRange(n.id, 5).setValue('نعم');
         ns.getRange(n.id, 6).setNumberFormat('@').setValue(day);
+        SpreadsheetApp.flush(); bump_('الملاحظات');
       } finally { lk2.releaseLock(); }
       return out({ seen: day });
     }
     if (q.action === 'save' || q.action === 'draft' || q.action === 'approve') {
       if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
+      if (!(q.rows instanceof Array) || q.rows.length > 1000) return out({ error: 'بيانات غير صالحة' });
+      var rev;
       var lock = LockService.getScriptLock(); lock.waitLock(20000);
       try {
         var mine = q.rows.map(function (r) { return [unit].concat(r.slice(1, 11).map(safe)); });
+        if (q.rev && q.rev !== rev_(unit) && plain11_(current_(unit)) !== plain11_(mine)) {
+          CACHED_.forEach(bump_);
+          return out({ error: 'عُدّلت الخطة من جهاز آخر', conflict: true });
+        }
         var approved = false, pending = false, first = false;
         var was = read(sheet('الاعتمادات')).some(function (r) { return r[0] === unit; });
         if (q.action === 'draft') write(sheet('المسودات'), unit, mine, 11);
@@ -158,9 +166,10 @@ function doPost(e) {
           }
           if (pending) approved = true;
         }
+        SpreadsheetApp.flush(); rev = rev_(unit);
       } finally { lock.releaseLock(); }
       if (first) try { notifyApproval(unit); } catch (err) { console.error(err); }
-      return out({ ok: true, approved: approved, pending: pending, busy: busy_(unit), members: q.action === 'approve' ? membersOf_(unit) : undefined });
+      return out({ ok: true, rev: rev, approved: approved, pending: pending, busy: busy_(unit), members: q.action === 'approve' ? membersOf_(unit) : undefined });
     }
     return out({ error: 'طلب غير معروف' });
   } catch (err) { return out({ error: 'تعذر تنفيذ الطلب: ' + err.message }); }
@@ -195,6 +204,9 @@ function pinSheet_() {
 }
 function plainName_(v) { return String(v || '').replace(/^'/, '').trim(); }
 function ensurePins_(unit) {
+  // القفل يُؤخذ فقط إذا وُجدت موظفة بلا رمز
+  var known = read(pinSheet_()).filter(function (r) { return r[0] === unit; }).map(function (r) { return plainName_(r[1]); });
+  if (!membersOf_(unit).some(function (m) { var x = plainName_(m[1]); return x && known.indexOf(x) < 0; })) return;
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var s = pinSheet_(), have = read(s).filter(function (r) { return r[0] === unit; }).map(function (r) { return plainName_(r[1]); });
@@ -250,6 +262,7 @@ function harvest_(unit, q) {
     }
   }
   // الأرشيف: كل الأسابيع السابقة للأسبوع المرسل
+  CACHE_ = true;
   var archive = !!q.archive, rows = read(harvestSheet_()).filter(function (r) { return archive ? r[1] < week : r[1] === week; });
   var viewer = seeAll(unit);
   return { week: week, key: key, archive: archive,
@@ -271,21 +284,29 @@ function harvestSave_(unit, q) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var s = harvestSheet_();
-    var all = read(s).filter(function (r) { return !(r[0] === unit && r[1] === week && r[2] === name); })
-      .map(function (r) { var a = r.slice(0, 7); while (a.length < 7) a.push(''); return a.map(safe); }).concat(mine);
-    if (all.length) s.getRange(2,1,all.length,7).setNumberFormat('@').setValues(all);
-    var extra = s.getLastRow() - 1 - all.length;
-    if (extra > 0) s.getRange(all.length + 2, 1, extra, 7).clearContent();
-    SpreadsheetApp.flush();
+    // تُعدَّل صفوف هذه الموظفة وحدها بدل إعادة كتابة الورقة كلها
+    var last = s.getLastRow(), idx = [];
+    if (last > 1) s.getRange(2,1,last - 1,3).getDisplayValues().forEach(function (r, i) { if (r[0] === unit && r[1] === week && r[2] === name) idx.push(i + 2); });
+    bump_('الحصاد');
+    var reuse = Math.min(idx.length, mine.length);
+    for (var i = 0; i < reuse; i++) s.getRange(idx[i],1,1,7).setNumberFormat('@').setValues([mine[i]]);
+    var rest = mine.slice(reuse);
+    if (rest.length) {
+      var at = s.getLastRow() + 1;
+      if (at + rest.length - 1 > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), rest.length);
+      s.getRange(at,1,rest.length,7).setNumberFormat('@').setValues(rest);
+    }
+    for (var j = idx.length - 1; j >= reuse; j--) { if (s.getMaxRows() > 2) s.deleteRow(idx[j]); else s.getRange(idx[j],1,1,7).clearContent(); }
+    SpreadsheetApp.flush(); bump_('الحصاد');
   } finally { lock.releaseLock(); }
-  return harvest_(unit, q);
+  return { week: week, rows: mine };
 }
 
 // كل بيانات الصفحة في رد واحد
 function load_(unit) {
   // كل ورقة تُقرأ مرة واحدة فقط أثناء التحميل
-  MEMO_ = {};
-  try { return build_(unit); } finally { MEMO_ = null; }
+  MEMO_ = {}; CACHE_ = true;
+  try { return build_(unit); } finally { MEMO_ = null; CACHE_ = false; }
 }
 function build_(unit) {
   var editor = UNITS.indexOf(unit) > -1;
@@ -299,7 +320,7 @@ function build_(unit) {
     if (all) all = all.filter(function (r) { return ok.indexOf(r[0]) > -1; });
   }
   if (!all) appr = appr.filter(function (r) { return r[0] === unit; });
-  return { busy: editor ? busy_(unit) : [], members: editor ? membersOf_(unit) : [], rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr,
+  return { rev: editor ? rev_(unit) : undefined, busy: editor ? busy_(unit) : [], members: editor ? membersOf_(unit) : [], rows: rows, draft: draft.length > 0, lists: lists(), all: all, appr: appr,
     viewer: seeAll(unit), unread: editor ? notes_().filter(function (n) { return n.to === unit && !n.seen; }).length : 0 };
 }
 
@@ -387,17 +408,47 @@ function userRows_() {
 function seeAll(unit) {
   return userRows_().slice(1).some(function (r) { return r[0].trim() === unit && String(r[3]).trim() === 'نعم'; });
 }
+// ===== التخزين المؤقت: للقراءة فقط، أما الكتابة فتقرأ من الورقة دائماً =====
+var CACHE_ = false, CACHED_ = ['الخطط','المسودات','الاعتمادات','الأعضاء','القوائم','الحصاد','الملاحظات','الحجوزات'];
+function ver_(n) { var c = CacheService.getScriptCache(), v = c.get('v_' + n); if (!v) { v = Utilities.getUuid(); c.put('v_' + n, v, 1800); } return v; }
+function bump_(n) { CacheService.getScriptCache().put('v_' + n, Utilities.getUuid(), 1800); }
+function disp_(s) {
+  var name = s.getName();
+  if (!CACHE_ || CACHED_.indexOf(name) < 0) return s.getDataRange().getDisplayValues();
+  var c = CacheService.getScriptCache(), k = 'd_' + ver_(name), n = Number(c.get(k) || 0);
+  if (n) {
+    var keys = []; for (var i = 0; i < n; i++) keys.push(k + '_' + i);
+    var got = c.getAll(keys);
+    if (keys.every(function (x) { return got[x]; })) return JSON.parse(keys.map(function (x) { return got[x]; }).join(''));
+  }
+  var v = s.getDataRange().getDisplayValues(), parts = {}, m = 0;
+  var text = JSON.stringify(v).replace(/[\ud800-\udfff]/g, function (ch) { return '\\u' + ch.charCodeAt(0).toString(16); });
+  for (var p = 0; p < text.length; p += 30000) parts[k + '_' + m++] = text.slice(p, p + 30000);
+  if (m <= 40) try { c.putAll(parts, 1800); c.put(k, String(m), 1800); } catch (e) {}
+  return v;
+}
+// تعديل يدوي في الشيت يُبطل النسخة المؤقتة
+function onEdit(e) { if (e && e.range) bump_(e.range.getSheet().getName()); }
+// أضيفي لها مشغّلاً يدوياً: Triggers ← From spreadsheet ← On change (لحذف الصفوف)
+function onSheetChange() { CACHED_.forEach(bump_); }
+// ===== منع تعارض التعديلات بين الأجهزة =====
+function plain11_(rows) { return JSON.stringify(rows.map(function (r) { var a = []; for (var i = 0; i < 11; i++) a.push(String(r[i] || '').replace(/^'/, '')); return a; })); }
+function current_(unit) {
+  var own = function (r) { return r[0] === unit; }, d = read(sheet('المسودات')).filter(own);
+  return d.length ? d : read(sheet('الخطط')).filter(own);
+}
+function rev_(unit) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, plain11_(current_(unit)), Utilities.Charset.UTF_8)); }
 var MEMO_ = null;
 function read(s) {
   var k = MEMO_ && s.getName();
   if (MEMO_ && MEMO_[k]) return MEMO_[k];
-  var rows = s.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; });
+  var rows = disp_(s).slice(1).filter(function (r) { return r[0]; });
   if (MEMO_) MEMO_[k] = rows;
   return rows;
 }
 // إشعار من لديهن صلاحية الاطلاع. المفاتيح في: Project Settings ← Script Properties
 function notes_() {
-  return sheet('الملاحظات').getDataRange().getDisplayValues()
+  return disp_(sheet('الملاحظات'))
     .map(function (r, i) { return { id: i + 1, to: r[0], date: r[1], from: r[2], text: r[3], seen: r[5] || '' }; })
     .slice(1).filter(function (n) { return n.to; });
 }
@@ -410,16 +461,20 @@ function notifyApproval(unit) {
 function safe(v) { v = String(v || ''); return /^[=+\-@]/.test(v) ? "'" + v : v; }
 function write(s, unit, mine, n) {
   n = n || HEAD.length;
-  var rows = read(s);
-  // لا تُكتب الورقة إن لم يتغير شيء في صفوف الوحدة
-  var key = function (list) { return JSON.stringify(list.map(function (r) { var a = []; for (var i = 0; i < n; i++) a.push(String(r[i] || '').replace(/^'/, '')); return a; })); };
+  // safe على كل الخلايا: صفوف الوحدات الأخرى لا تتحول إلى معادلات عند إعادة كتابتها
+  var pad = function (r) { var row = r.slice(0, n); while (row.length < n) row.push(''); return row.map(safe); };
+  var old = s.getDataRange().getDisplayValues().slice(1), rows = old.filter(function (r) { return r[0]; });
+  var key = function (list) { return JSON.stringify(list.map(pad)); };
   if (key(rows.filter(function (r) { return r[0] === unit; })) === key(mine)) return;
-  var all = rows.filter(function (r) { return r[0] !== unit; }).concat(mine).map(function (r) {
-    var row = r.slice(0, n); while (row.length < n) row.push(''); return row;
-  });
-  if (all.length) s.getRange(2,1,all.length,n).setNumberFormat('@').setValues(all);
+  var all = rows.filter(function (r) { return r[0] !== unit; }).concat(mine).map(pad), i = 0;
+  // يُكتب من أول صف تغيّر فقط
+  while (i < all.length && i < old.length && JSON.stringify(all[i]) === JSON.stringify(pad(old[i]))) i++;
+  var name = s.getName(); bump_(name);
+  if (i < all.length) s.getRange(i + 2, 1, all.length - i, n).setNumberFormat('@').setValues(all.slice(i));
   var extra = s.getLastRow() - 1 - all.length;
   if (extra > 0) s.getRange(all.length + 2, 1, extra, n).clearContent();
+  SpreadsheetApp.flush(); bump_(name);
+  if (MEMO_) delete MEMO_[name];
 }
 // تُنشئ الورقة تلقائياً إن لم تكن موجودة
 function sheet(name) {
@@ -451,7 +506,9 @@ function listsSheet_() {
 var LISTS_ = null;
 function lists() {
   if (LISTS_) return LISTS_;
-  var v = listsSheet_().getDataRange().getDisplayValues(), col = v[0].indexOf(EXCL);
+  var v = disp_(sheet('القوائم'));
+  if (v[0].indexOf(EXCL) < 0) v = listsSheet_().getDataRange().getDisplayValues();
+  var col = v[0].indexOf(EXCL);
   var rows = v.slice(1).filter(function (r) { return String(r[0]).trim(); });
   var name = function (r) { return String(r[0]).trim(); };
   return LISTS_ = { places: rows.map(name), exclusive: rows.filter(function (r) { return String(r[col]).trim() === 'نعم'; }).map(name) };

@@ -95,7 +95,8 @@ function props_() { return PropertiesService.getScriptProperties(); }
 function locked_(fn) { var l = LockService.getScriptLock(); l.waitLock(20000); try { return fn(); } finally { l.releaseLock(); } }
 function pushSub_(endpoint, unit) {
   endpoint = String(endpoint || '');
-  if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000) return { error: 'اشتراك غير صالح' };
+  // خدمات الإشعارات المعروفة فقط، حتى لا يُرسل الخادم طلبات إلى أي عنوان
+  if (!/^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|google\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//i.test(endpoint) || endpoint.length > 1000) return { error: 'اشتراك غير صالح' };
   locked_(function () {
     var k = 'SUB_' + pushH_(endpoint), old = JSON.parse(props_().getProperty(k) || 'null');
     props_().setProperty(k, JSON.stringify({ e: endpoint, u: unit, q: old && old.u === unit ? old.q : [] }));
@@ -104,6 +105,7 @@ function pushSub_(endpoint, unit) {
 }
 // يستدعيها الجوال عند وصول التنبيه ليأخذ العنوان والنص
 function pushFetch_(endpoint) {
+  if (!props_().getProperty('SUB_' + pushH_(String(endpoint)))) return { items: [] };
   return locked_(function () {
     var k = 'SUB_' + pushH_(String(endpoint)), s = JSON.parse(props_().getProperty(k) || 'null');
     if (!s || s.e !== endpoint) return { items: [] };

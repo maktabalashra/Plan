@@ -332,7 +332,7 @@ document.addEventListener('click', e => {
 async function api(data) {
   const r = await (await fetch(URLS[office], {method:'POST', body:JSON.stringify(Object.assign({token}, data))})).json();
   if (r.expired) { dirty = false; logout(); }
-  if (r.error) throw new Error(r.error);
+  if (r.error) throw Object.assign(new Error(r.error), {conflict: r.conflict});
   return r;
 }
 const fail = e => say(e.message === 'Failed to fetch' ? 'تعذر الاتصال، تأكدي من الإنترنت ورابط الخادم' : e.message);
@@ -403,6 +403,7 @@ async function open_(data, cached) {
   $('add').hidden = true;
   if (boss) high.prepend($('pdf'), $('pdfu')); else low.append($('pdf'), $('pdfu'));
   $('views').hidden = boss; setView(localStorage.getItem('view'));
+  rev = res.rev;
   appr = res.appr || []; members = res.members || [];
   $('mem').hidden = boss;
   $('statb').innerHTML = svg('M4 20V10M10 20V4M16 20v-7M22 20H2', 'class="bi"') + 'الإنجاز';
@@ -422,6 +423,7 @@ async function open_(data, cached) {
   status();
   render();
 }
+let rev;
 let all = null, saving = null, changes = 0, later;
 const isoOf = r => (String(r[3]).match(/\d{4}-\d\d-\d\d/) || [''])[0];
 // المهمة الممتدة تُحفظ «من إلى»، وتاريخ نهايتها هو الأخير
@@ -466,15 +468,21 @@ function save() {
   clearTimeout(later);
   if (saving) return saving.then(() => dirty && token ? save() : undefined);
   const n = changes, rows = collect();
-  saving = api({action:'save', rows}).then(res => {
+  saving = api({action:'save', rows, rev}).then(res => {
     if (!res.approved) appr = appr.filter(a => a[0] !== unit);
-    keep({rows, draft: !!res.pending, appr, busy: res.busy || busy});
+    rev = res.rev;
+    keep({rows, rev, draft: !!res.pending, appr, busy: res.busy || busy});
     setBusy(res.busy);
     status();
     pendingNote(res.pending, true);
     if (n === changes) { dirty = false; $('state').textContent = 'تم الحفظ ✓'; }
     render();
   }).catch(e => {
+    if (e.conflict) {
+      if (confirm('عُدّلت الخطة من جهاز آخر.\nموافق: تحميل أحدث نسخة (تُلغى تعديلات هذه الشاشة).\nإلغاء: حفظ ما على شاشتك مكانها.')) { dirty = false; location.reload(); }
+      else { rev = undefined; later = setTimeout(save, 0); }
+      return;
+    }
     fail(e); $('state').textContent = 'لم يُحفظ، ستُعاد المحاولة';
     if (token) { clearTimeout(later); later = setTimeout(save, 8000); }
   }).finally(() => saving = null);
@@ -567,12 +575,12 @@ async function approve() {
   $('ok').disabled = true; $('derr').textContent = '';
   try {
     clearTimeout(later); if (saving) await saving; clearTimeout(later);
-    const r = await api({action:'approve', rows: collect(), signs: list});
+    const r = await api({action:'approve', rows: collect(), signs: list, rev});
     if (!r.approved) throw new Error('لم يتم الاعتماد، تأكدي من تحديث الخادم');
     const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
     appr = appr.filter(a => a[0] !== unit).concat(list.map(s => [unit, s.name, s.title, s.img, day, s.size]));
     dirty = false; $('note').hidden = true; $('state').textContent = 'تم الاعتماد ✓';
-    if (r.members) members = r.members; keep({rows: collect(), draft: false, appr, members, busy: r.busy || busy});
+    rev = r.rev; if (r.members) members = r.members; keep({rev, rows: collect(), draft: false, appr, members, busy: r.busy || busy});
     setBusy(r.busy);
     status(); render(); $('dlg').close();
   // الحفظ بعد الرفض يجلب أحدث الأماكن المحجوزة
@@ -941,8 +949,8 @@ try { const s = JSON.parse(localStorage.getItem('s')); if (s) {
 </script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="pdf.js?v=13"></script>
-<script src="calendar.js?v=13"></script>
-<script src="fold.js?v=13"></script>
+<script src="calendar.js?v=14"></script>
+<script src="fold.js?v=14"></script>
 <script src="harvest.js?v=17"></script>
 <script src="stay.js?v=13"></script>
 </body>

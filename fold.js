@@ -71,7 +71,8 @@
     });
   }
   paint();
-  new MutationObserver(paint).observe(document.body, {childList: true, subtree: true});
+  let due = 0;
+  new MutationObserver(() => { due = due || requestAnimationFrame(() => { due = 0; paint(); }); }).observe(document.body, {childList: true, subtree: true});
 })();
 
 // اللابتوب: «إخفاء القائمة» أسفلها، وزر ☰ يرجّعها

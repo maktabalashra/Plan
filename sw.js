@@ -21,7 +21,7 @@ self.addEventListener('notificationclick', e => {
 });
 
 // الصور والخطوط ومكتبة PDF تُحمّل من الجهاز فوراً وتُحدَّث في الخلفية
-const CACHE = 'plan-static-2';
+const CACHE = 'plan-static-3';
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   const own = u.origin === location.origin && /(\/|\.(html|css|js|webmanifest))$/.test(u.pathname);
@@ -31,8 +31,10 @@ self.addEventListener('fetch', e => {
     const hit = await c.match(r);
     const net = (own ? fetch(r.url, {cache: 'no-cache'}) : fetch(r)).then(res => { if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res; });
     if (!hit) return net;
-    // ملفات الموقع: الأحدث أولاً، والمحفوظة فقط إذا انقطع الاتصال أو تأخر أكثر من ٨ ثوانٍ
-    if (own) { e.waitUntil(net.catch(() => {})); return Promise.race([net.then(res => res.ok ? res : hit).catch(() => hit), new Promise(done => setTimeout(done, 8000, hit))]); }
+    // ملفات الموقع: الأحدث أولاً، والمحفوظة فقط إذا انقطع الاتصال أو تأخر أكثر من ٢٫٥ ثانية
+    // الملفات المرقّمة (?v=) تُفتح من الجهاز فوراً
+    if (own && u.search.startsWith('?v=')) { e.waitUntil(net.catch(() => {})); return hit; }
+    if (own) { e.waitUntil(net.catch(() => {})); return Promise.race([net.then(res => res.ok ? res : hit).catch(() => hit), new Promise(done => setTimeout(done, 2500, hit))]); }
     e.waitUntil(net.catch(() => {}));
     return hit;
   }));
