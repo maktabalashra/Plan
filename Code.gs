@@ -167,13 +167,17 @@ function doPost(e) {
 }
 
 // ===== الحصاد الأسبوعي =====
-// ورقة «الحصاد»: الوحدة، الأسبوع (تاريخ الأحد)، الموظفة، اليوم، العمل المنجز، عدد الساعات
+// ورقة «الحصاد»: الوحدة، الأسبوع (تاريخ الأحد)، الموظفة، اليوم، العمل المنجز، عدد الساعات، ملاحظات
 function harvestSheet_() {
   var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('الحصاد');
-  if (s) return s;
+  if (s) {
+    // ورقة قديمة: يضاف لها عمود الملاحظات مرة واحدة
+    if (!s.getRange(1,7).getValue()) s.getRange(1,7).setValue('ملاحظات');
+    return s;
+  }
   s = ss.insertSheet('الحصاد');
-  s.getRange(1,1,s.getMaxRows(),6).setNumberFormat('@');
-  s.getRange(1,1,1,6).setValues([['الوحدة','الأسبوع','الموظفة','اليوم','العمل المنجز','عدد الساعات']]);
+  s.getRange(1,1,s.getMaxRows(),7).setNumberFormat('@');
+  s.getRange(1,1,1,7).setValues([['الوحدة','الأسبوع','الموظفة','اليوم','العمل المنجز','عدد الساعات','ملاحظات']]);
   s.setRightToLeft(true).setFrozenRows(1); s.setColumnWidth(5,350);
   return s;
 }
@@ -259,7 +263,7 @@ function harvestSave_(unit, q) {
   var week = String(q.week || ''), name = plainName_(q.name);
   if (!/^\d{4}-\d\d-\d\d$/.test(week) || !name) return { error: 'اختاري اسم الموظفة' };
   var mine = (q.rows || []).slice(0, 100).map(function (r) {
-    return [unit, week, safe(name), safe(r[0]), safe(String(r[1] || '').slice(0, 1000)), String(Math.min(24, Math.max(0, Number(r[2]) || 0)))];
+    return [unit, week, safe(name), safe(r[0]), safe(String(r[1] || '').slice(0, 1000)), String(Math.min(24, Math.max(0, Number(r[2]) || 0))), safe(String(r[3] || '').slice(0, 300))];
   });
   var c = checkPin_(unit, name, String(q.pin || ''));
   if (!c.ok) return c.error ? c : { error: 'فعّلي رقمك السري أولاً' };
@@ -267,10 +271,10 @@ function harvestSave_(unit, q) {
   try {
     var s = harvestSheet_();
     var all = read(s).filter(function (r) { return !(r[0] === unit && r[1] === week && r[2] === name); })
-      .map(function (r) { return r.slice(0, 6).map(safe); }).concat(mine);
-    if (all.length) s.getRange(2,1,all.length,6).setNumberFormat('@').setValues(all);
+      .map(function (r) { var a = r.slice(0, 7); while (a.length < 7) a.push(''); return a.map(safe); }).concat(mine);
+    if (all.length) s.getRange(2,1,all.length,7).setNumberFormat('@').setValues(all);
     var extra = s.getLastRow() - 1 - all.length;
-    if (extra > 0) s.getRange(all.length + 2, 1, extra, 6).clearContent();
+    if (extra > 0) s.getRange(all.length + 2, 1, extra, 7).clearContent();
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
   return harvest_(unit, q);

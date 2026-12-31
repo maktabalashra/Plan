@@ -3,7 +3,7 @@
   const DAYS = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const ICON = svg('M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 15l3 3 5-5', 'class="bi"');
   const style = document.createElement('style');
-  style.textContent = '#harvestp form{max-width:420px}#harvestp h2,#harvestp h3{color:var(--primary);margin:10px 0 6px}.hwk{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:center;font-weight:700}.hwk button,#harvestp .del{padding:8px 12px}.htbl{overflow-x:auto;margin-top:10px}.hgrid,.hrow{display:grid;grid-template-columns:90px 150px 160px minmax(220px,2.4fr) 100px 44px;min-width:760px;text-align:center;border-inline-start:1px solid var(--line)}.hgrid{background:var(--primary);color:#fff;font-weight:700;font-size:14px}.hgrid span,.hrow>*{border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}.hgrid span{padding:9px 4px}.hrow>*{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;background:#fff;font-size:14px}#harvestp .hrow select,#harvestp .hrow textarea{width:100%;margin:0;padding:4px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px;text-align:center;text-align-last:center}#harvestp .hrow select{appearance:none;-webkit-appearance:none;cursor:pointer;height:40px}#harvestp .hrow textarea{resize:none;overflow:hidden;min-height:34px;line-height:1.7}#harvestp .hrow select:focus,#harvestp .hrow textarea:focus{border-color:var(--primary);background:#fff}#harvestp .hrow .del{border-width:0;border-inline-end-width:1px;border-bottom-width:1px;border-radius:0;background:#fff;color:var(--primary);padding:0;cursor:pointer}.hrow .del svg{width:20px;height:20px;margin:0}#hadd{margin-top:8px}#harvestp .hnum input{width:52px;margin:0;padding:4px;border:1px solid var(--line);border-radius:4px;text-align:center;font-size:15px}.hnum span{display:flex;flex-direction:column;margin-inline-start:4px}.hnum button{width:30px;height:26px;padding:0;border:1px solid var(--line);background:#fff;color:var(--primary);cursor:pointer;font-size:11px;touch-action:manipulation}.hpick{display:flex;gap:10px;flex-wrap:wrap}.hpick label{flex:1;min-width:180px}#harvestp .hg{position:relative;cursor:pointer}#harvestp .hg input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}.hg:focus-within{outline:2px solid var(--primary);outline-offset:-2px}@media print{#harvestp,#hbtn{display:none!important}}';
+  style.textContent = '#harvestp form{max-width:420px}#harvestp h2,#harvestp h3{color:var(--primary);margin:10px 0 6px}.hwk{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:center;font-weight:700}.hwk button,#harvestp .del{padding:8px 12px}.htbl{overflow-x:auto;margin-top:10px}.hgrid,.hrow{display:grid;grid-template-columns:80px 135px 145px minmax(200px,2.4fr) 100px 110px 44px;min-width:830px;text-align:center;border-inline-start:1px solid var(--line)}.hgrid{background:var(--primary);color:#fff;font-weight:700;font-size:14px}.hgrid span,.hrow>*{border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}.hgrid span{padding:9px 4px}.hrow>*{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;background:#fff;font-size:14px}#harvestp .hrow select,#harvestp .hrow textarea{width:100%;margin:0;padding:4px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px;text-align:center;text-align-last:center}#harvestp .hrow select{appearance:none;-webkit-appearance:none;cursor:pointer;height:40px}#harvestp .hrow textarea{resize:none;overflow:hidden;min-height:34px;line-height:1.7}#harvestp .hrow select:focus,#harvestp .hrow textarea:focus{border-color:var(--primary);background:#fff}#harvestp .hrow .del{border-width:0;border-inline-end-width:1px;border-bottom-width:1px;border-radius:0;background:#fff;color:var(--primary);padding:0;cursor:pointer}.hrow .del svg{width:20px;height:20px;margin:0}#hadd{margin-top:8px}#harvestp .hnum input{width:52px;margin:0;padding:4px;border:1px solid var(--line);border-radius:4px;text-align:center;font-size:15px}.hnum span{display:flex;flex-direction:column;margin-inline-start:4px}.hnum button{width:30px;height:26px;padding:0;border:1px solid var(--line);background:#fff;color:var(--primary);cursor:pointer;font-size:11px;touch-action:manipulation}.hpick{display:flex;gap:10px;flex-wrap:wrap}.hpick label{flex:1;min-width:180px}#harvestp .hg{position:relative;cursor:pointer}#harvestp .hg input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}.hg:focus-within{outline:2px solid var(--primary);outline-offset:-2px}@media print{#harvestp,#hbtn{display:none!important}}';
   document.head.append(style);
 
   const btn = document.createElement('a');
@@ -19,28 +19,37 @@
   const keepLogin = v => { try { v ? localStorage.setItem('hv:' + unit, JSON.stringify(v)) : localStorage.removeItem('hv:' + unit); } catch (e) {} };
   const recall = () => { const s = saved(); who = s.who || ''; pin = s.key || ''; };
 
-  // الحفظ التلقائي: آخر نسخة من كل أسبوع تنتظر في الطابور حتى يستلمها الخادم
+  // المسودة: كل تعديل يُكتب في الجهاز أولاً، ويبقى حتى يستلمه الخادم
   const queue = new Map();
+  try { Object.entries(JSON.parse(localStorage.getItem('hq')) || {}).forEach(([k, v]) => queue.set(k, v)); } catch (e) {}
+  const store = () => { try { localStorage.setItem('hq', JSON.stringify(Object.fromEntries(queue))); } catch (e) {} };
+  const keys = new Map(); // رقم أو مفتاح من دخلت فعلاً
+  const next = () => [...queue].find(([, p]) => p.unit === unit && keys.has(unit + p.name));
   let timer, run = null;
   const note = t => { const m = dlg.querySelector('#hmsg'); if (m) m.textContent = t; };
   const later = ms => { clearTimeout(timer); timer = setTimeout(send, ms); };
   function send() {
     clearTimeout(timer);
-    return run || (run = (async () => {
-      while (queue.size) {
-        const [k, p] = queue.entries().next().value;
+    if (run) return run;
+    if (!token || !next()) return Promise.resolve();
+    return run = (async () => {
+      let item;
+      while (token && (item = next())) {
+        const [k, p] = item;
         try {
-          const r = await api(p);
+          const r = await api({action: 'harvestSave', token, week: p.week, name: p.name, pin: keys.get(unit + p.name), rows: p.rows});
           if (!r.rows) throw new Error('لم يتم الحفظ، تأكدي من تحديث الخادم');
-          if (queue.get(k) === p) queue.delete(k);
+          if (queue.get(k) === p) { queue.delete(k); store(); }
         } catch (e) {
-          if (!token || /انتهت الجلسة/.test(e.message)) { queue.clear(); return; }
-          note('لم يُحفظ: ' + e.message + ' — ستُعاد المحاولة'); later(8000); return;
+          if (/الرقم السري|رقمك السري|محاولات/.test(e.message)) keys.delete(unit + p.name);
+          note('محفوظ كمسودة في الجهاز'); later(8000); return;
         }
       }
       note('تم الحفظ ✓');
-    })().finally(() => run = null));
+    })().finally(() => run = null);
   }
+  addEventListener('online', send);
+
   const digits = v => v.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
   const iso = d => d.toISOString().slice(0, 10);
   const shift = (day, n) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
@@ -62,13 +71,22 @@
       if (r.setPin) return newPin();
       if (!r.rows) throw new Error('لم يظهر الحصاد، تأكدي من تحديث الخادم');
       if (r.key) keepLogin({who, key: r.key});
+      if (who) keys.set(unit + who, r.key || pin);
       // تعديل لم يصل للخادم بعد: يبقى ظاهراً
-      const waiting = queue.get(unit + week + who);
+      const waiting = queue.get(unit + '|' + week + '|' + who);
       if (waiting) r.rows = waiting.rows.map(x => [unit, week, who, ...x]);
       data = r; draw();
+      if (waiting) { note('استرجعنا المسودة، جارٍ حفظها…'); send(); }
     } catch (e) {
       if (!token) return;
       if (w !== week) return;
+      // النت مقطوع ومعها مسودة: تظهر لها وتكمل عليها
+      const draft = who && saved().who === who && queue.get(unit + '|' + week + '|' + who);
+      if (draft && e instanceof TypeError) {
+        keys.set(unit + who, pin);
+        data = {rows: draft.rows.map(x => [unit, week, who, ...x]), all: null}; draw();
+        note('لا يوجد اتصال، هذه المسودة المحفوظة'); later(8000); return;
+      }
       if (!who) return void (dlg.querySelector('#hbody').textContent = e.message);
       // رقم خاطئ: ترجع لشاشة الدخول مع سبب الرفض
       if (/الرقم السري غير صحيح/.test(e.message)) keepLogin(null);
@@ -110,16 +128,16 @@
       };
       return;
     }
-    box.innerHTML = `<h3>${esc(who)}</h3><button type="button" class="del" id="hout">خروج من حصادي</button><div class="htbl"><div class="hgrid" aria-hidden="true"><span>اليوم</span><span>الميلادي</span><span>الهجري</span><span>العمل المنجز</span><span>عدد الساعات</span><span></span></div><div id="hrows"></div></div>
+    box.innerHTML = `<h3>${esc(who)}</h3><button type="button" class="del" id="hout">خروج من حصادي</button><div class="htbl"><div class="hgrid" aria-hidden="true"><span>اليوم</span><span>الميلادي</span><span>الهجري</span><span>العمل المنجز</span><span>عدد الساعات</span><span>ملاحظات</span><span></span></div><div id="hrows"></div></div>
       <button type="button" class="btn light" id="hadd">+ إضافة عمل</button>
       <p><b id="htotal"></b></p><span id="hmsg" role="status"></span>`;
     const q = s => box.querySelector(s), list = q('#hrows');
     const total = () => q('#htotal').textContent = 'مجموع الساعات: ' + show_([...list.querySelectorAll('.hsel')].reduce((t, i) => t + num(i.value), 0));
     const touch = () => {
-      const rows = [...list.children].map(d => [d.querySelector('.hday').value, d.querySelector('textarea').value.trim(), String(num(d.querySelector('.hsel').value))])
-        .filter(r => r[1] || r[2] !== '0');
+      const rows = [...list.children].map(d => [d.querySelector('.hday').value, d.querySelector('textarea').value.trim(), String(num(d.querySelector('.hsel').value)), d.querySelector('.hnote').value.trim()])
+        .filter(r => r[1] || r[2] !== '0' || r[3]);
       rows.sort((a, b) => DAYS.indexOf(a[0]) - DAYS.indexOf(b[0]));
-      queue.set(unit + week + who, {action: 'harvestSave', token, week, name: who, pin, rows});
+      queue.set(unit + '|' + week + '|' + who, {unit, week, name: who, rows}); store();
       note('جارٍ الحفظ…'); later(1200); total();
     };
     const add = r => {
@@ -130,6 +148,7 @@
         <div class="hg"><span></span><input type="date" class="hdate" aria-label="التاريخ الميلادي" min="${week}" max="${shift(week, 6)}"></div><div class="hj"></div>
         <div><textarea aria-label="العمل المنجز" placeholder="العمل المنجز" rows="1" maxlength="1000">${esc(r && r[4])}</textarea></div>
         <div class="hnum"><input class="hsel" inputmode="decimal" aria-label="عدد الساعات" value="${show_(h)}"><span><button type="button" data-s="0.5" aria-label="زيادة الساعات">▲</button><button type="button" data-s="-0.5" aria-label="إنقاص الساعات">▼</button></span></div>
+        <div><textarea class="hnote" aria-label="ملاحظات" rows="1" maxlength="300">${esc(r && r[6])}</textarea></div>
         <button type="button" class="del" aria-label="حذف السطر">${svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', '')}</button>`;
       // التاريخان يُحسبان من اليوم المختار في هذا الأسبوع
       const day = row.querySelector('.hday');
@@ -148,14 +167,14 @@
       hrs.onfocus = () => hrs.select();
       hrs.onchange = () => { hrs.value = show_(limit(num(hrs.value))); touch(); };
       row.querySelector('.del').onclick = () => { row.remove(); touch(); };
-      const work = row.querySelector('textarea');
-      const fit = () => { work.style.height = ''; work.style.height = work.scrollHeight + 'px'; };
-      work.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); q('#hadd').click(); } };
+      const areas = [...row.querySelectorAll('textarea')];
+      const fit = () => areas.forEach(t => { t.style.height = ''; t.style.height = t.scrollHeight + 'px'; });
+      areas.forEach(t => t.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); q('#hadd').click(); } });
       row.oninput = () => { stamp(); fit(); touch(); };
       list.append(row);
       fit();
     };
-    q('#hout').onclick = () => { send(); keepLogin(null); who = pin = ''; draw(); };
+    q('#hout').onclick = async () => { await send(); keys.delete(unit + who); keepLogin(null); who = pin = ''; draw(); };
     q('#hadd').onclick = () => {
       const last = list.lastElementChild;
       add(last && ['', '', '', last.querySelector('.hday').value]);
@@ -208,7 +227,7 @@
       const who_ = [...new Set(rows.map(r => r[2]))].filter(n => !pickN || n === pickN);
       return `<h3>${u}</h3>` + (who_.map(n => {
         const own = rows.filter(r => r[2] === n);
-        return `<p><b>${esc(n)}</b> — ${show_(sum(own))} ساعة</p><div class="scroll"><table><tr><th>اليوم</th><th>العمل المنجز</th><th>الساعات</th></tr>${own.map(r => `<tr><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${show_(Number(r[5]))}</td></tr>`).join('')}</table></div>`;
+        return `<p><b>${esc(n)}</b> — ${show_(sum(own))} ساعة</p><div class="scroll"><table><tr><th>اليوم</th><th>العمل المنجز</th><th>الساعات</th><th>ملاحظات</th></tr>${own.map(r => `<tr><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${show_(Number(r[5]))}</td><td>${esc(r[6])}</td></tr>`).join('')}</table></div>`;
       }).join('') || '<p>لا يوجد حصاد لهذا الأسبوع.</p>');
     }).join('');
     pickUnit.value = pickU;
@@ -225,15 +244,13 @@
   // عند مغادرة الصفحة لا يبقى الرقم السري ولا البيانات
   new MutationObserver(() => {
     btn.toggleAttribute('aria-current', !dlg.hidden);
-    if (dlg.hidden) { if (queue.size) send(); who = pin = ''; data = null; dlg.innerHTML = ''; }
+    if (dlg.hidden) { send(); who = pin = ''; data = null; dlg.innerHTML = ''; }
   }).observe(dlg, {attributes: true, attributeFilter: ['hidden']});
-  addEventListener('beforeunload', e => { if (queue.size) { send(); e.preventDefault(); } });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && queue.size) send(); });
-  // «خروج» من الموقع يحفظ الباقي وينسى الدخول للحصاد في هذا الجهاز
+  document.addEventListener('visibilitychange', () => { if (document.hidden) send(); });
+  // «خروج» من الموقع يحاول الحفظ وينسى الدخول، والمسودة تبقى إن تعذر
   const out_ = window.logout;
   window.logout = async function () {
-    if (queue.size) { await send(); if (queue.size) return say('لم يُحفظ الحصاد، تأكدي من الإنترنت ثم أعيدي المحاولة'); }
-    keepLogin(null); return out_.apply(this, arguments);
+    await send(); keys.clear(); keepLogin(null); return out_.apply(this, arguments);
   };
 })();
 
