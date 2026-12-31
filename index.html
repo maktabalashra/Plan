@@ -27,7 +27,7 @@ table{width:100%;border-collapse:collapse;background:#fff;font-size:13px}
 th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:var(--primary);color:#fff}
 #msg{position:fixed;bottom:16px;right:16px;left:16px;max-width:420px;margin:auto;background:var(--primary);color:#fff;padding:12px;border-radius:10px;text-align:center;z-index:50}
 #print{display:none}#print.show{display:block}
-.wrap:has(#plan:not([hidden])){max-width:1300px}
+.wrap:has(#plan:not([hidden]),#harvestp:not([hidden])){max-width:1300px}
 .task{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 @media(max-width:800px){.task{grid-template-columns:1fr 1fr;padding:16px}}
 @media(max-width:480px){.task{grid-template-columns:1fr}}
@@ -167,6 +167,7 @@ td{white-space:pre-line}
   <h2>الإنجاز</h2>
   <div id="sb"></div>
 </section>
+<section id="harvestp" hidden></section>
 <section id="plan" hidden>
   <h2 id="pt"></h2>
   <div class="bar">
@@ -233,7 +234,7 @@ td{white-space:pre-line}
   <button type="button" class="btn light" onclick="$('dlg').close()">إلغاء</button>
 </dialog>
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbx2Khz57iHwp4Y8WlKZko1818cfkqHZRy5UJwsbEUU3VpMffLnAqpt4ZXiyeGqV_VL79g/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwzNQMQ8kF62vvQ2uVnM6C3YdNGt_KsC_EwRWcdjKsF3sYDJ89MXD2hnSwmPzOUBEDU3Q/exec';
 const BOSS = 'مديرة مكتب إشراف الداخل';
 const SEC = 'السكرتاريا';
 // رابط خادم الحوية: الصقي رابط الـ Web app بين العلامتين
@@ -266,7 +267,7 @@ let members = [];
 const HOME = [...document.querySelectorAll('.wrap>.vision, #cal, .wrap>.grp-t, .wrap>.grid')];
 function view(v) {
   HOME.forEach(e => e.hidden = v !== 'home');
-  ['login','plan','statsp'].forEach(i => $(i).hidden = i !== v);
+  ['login','plan','statsp','harvestp'].forEach(i => $(i).hidden = i !== v);
   document.body.classList.toggle('home', v === 'home');
   document.querySelectorAll('.hsd [data-u]').forEach(a => a.hidden = !!token);
   document.querySelectorAll('.wrap>.grid [data-u]').forEach(a => a.hidden = !!token && (a.dataset.u !== unit || (unit !== MGR && a.dataset.o !== office)));
@@ -920,7 +921,7 @@ async function restore() {
   try {
     const res = await api({action:'load'});
     if (token !== t) return;
-    const at = ['home','statsp','login'].find(v => v === 'home' ? document.body.classList.contains('home') : !$(v).hidden);
+    const at = ['home','statsp','login','harvestp'].find(v => v === 'home' ? document.body.classList.contains('home') : !$(v).hidden);
     await open_(res); bar.hidden = false; lock(false);
     if (at === 'statsp') stats(); else if (at) view(at);
     prefetch();

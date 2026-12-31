@@ -3,7 +3,7 @@
   const DAYS = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const ICON = svg('M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 15l3 3 5-5', 'class="bi"');
   const style = document.createElement('style');
-  style.textContent = '#hdlg{width:min(720px,96vw);max-height:92vh;border:0;border-radius:16px;padding:16px;margin:auto}#hdlg h2,#hdlg h3{color:var(--primary);margin:10px 0 6px}.hwk{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:center;font-weight:700}.hwk button,#hdlg .del{padding:8px 12px}#hdlg{width:min(1200px,98vw)}.htbl{overflow-x:auto;margin-top:10px}.hgrid,.hrow{display:grid;grid-template-columns:90px 150px 160px minmax(220px,2.4fr) 90px 44px;min-width:760px;text-align:center;border-inline-start:1px solid var(--line)}.hgrid{background:var(--primary);color:#fff;font-weight:700;font-size:14px}.hgrid span,.hrow>*{border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}.hgrid span{padding:9px 4px}.hrow>*{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;background:#fff;font-size:14px}#hdlg .hrow select,#hdlg .hrow textarea{width:100%;margin:0;padding:4px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px;text-align:center;text-align-last:center}#hdlg .hrow select{appearance:none;-webkit-appearance:none;cursor:pointer;height:40px}#hdlg .hrow textarea{resize:none;overflow:hidden;min-height:34px;line-height:1.7}#hdlg .hrow select:focus,#hdlg .hrow textarea:focus{border-color:var(--primary);background:#fff}#hdlg .hrow .del{border-width:0;border-inline-end-width:1px;border-bottom-width:1px;border-radius:0;background:#fff;color:var(--primary);padding:0;cursor:pointer}.hrow .del svg{width:20px;height:20px;margin:0}#hadd{margin-top:8px}#hdlg .hg{position:relative;cursor:pointer}#hdlg .hg input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}.hg:focus-within{outline:2px solid var(--primary);outline-offset:-2px}@media print{#hdlg,#hbtn{display:none!important}}';
+  style.textContent = '#harvestp form{max-width:420px}#harvestp h2,#harvestp h3{color:var(--primary);margin:10px 0 6px}.hwk{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:center;font-weight:700}.hwk button,#harvestp .del{padding:8px 12px}.htbl{overflow-x:auto;margin-top:10px}.hgrid,.hrow{display:grid;grid-template-columns:90px 150px 160px minmax(220px,2.4fr) 90px 44px;min-width:760px;text-align:center;border-inline-start:1px solid var(--line)}.hgrid{background:var(--primary);color:#fff;font-weight:700;font-size:14px}.hgrid span,.hrow>*{border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}.hgrid span{padding:9px 4px}.hrow>*{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;background:#fff;font-size:14px}#harvestp .hrow select,#harvestp .hrow textarea{width:100%;margin:0;padding:4px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px;text-align:center;text-align-last:center}#harvestp .hrow select{appearance:none;-webkit-appearance:none;cursor:pointer;height:40px}#harvestp .hrow textarea{resize:none;overflow:hidden;min-height:34px;line-height:1.7}#harvestp .hrow select:focus,#harvestp .hrow textarea:focus{border-color:var(--primary);background:#fff}#harvestp .hrow .del{border-width:0;border-inline-end-width:1px;border-bottom-width:1px;border-radius:0;background:#fff;color:var(--primary);padding:0;cursor:pointer}.hrow .del svg{width:20px;height:20px;margin:0}#hadd{margin-top:8px}#harvestp .hg{position:relative;cursor:pointer}#harvestp .hg input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}.hg:focus-within{outline:2px solid var(--primary);outline-offset:-2px}@media print{#harvestp,#hbtn{display:none!important}}';
   document.head.append(style);
 
   const btn = document.createElement('a');
@@ -11,9 +11,7 @@
   btn.innerHTML = ICON + 'الحصاد الأسبوعي';
   document.querySelector('.hsd [data-plan]').after(btn);
 
-  const dlg = document.createElement('dialog');
-  dlg.id = 'hdlg';
-  document.body.append(dlg);
+  const dlg = $('harvestp'); // صفحة الحصاد
 
   let week, data, who = '', pin = '', dirtyH = false;
   const digits = v => v.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
@@ -35,7 +33,7 @@
       if (!r.rows) throw new Error('لم يظهر الحصاد، تأكدي من تحديث الخادم');
       data = r; draw();
     } catch (e) {
-      if (!token) return dlg.close();
+      if (!token) return;
       if (w !== week) return;
       // رقم خاطئ: ترجع لشاشة الدخول مع سبب الرفض
       pin = ''; const wrong = who; who = '';
@@ -50,11 +48,9 @@
       <div class="hwk"><button type="button" class="del" data-w="-7">السابق</button>
       <span>${esc(dates(week)[2])} إلى ${esc(dates(shift(week, 6))[2])}<br><small>${esc(dates(week)[1])} – ${esc(dates(shift(week, 6))[1])}</small></span>
       <button type="button" class="del" data-w="7">التالي</button></div>
-      <div id="hbody">جارٍ التحميل…</div>
-      <button type="button" class="btn light" id="hclose">إغلاق</button>`;
+      <div id="hbody">جارٍ التحميل…</div>`;
     dlg.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { if (leave()) open(shift(week, Number(b.dataset.w))); });
-    dlg.querySelector('#hclose').onclick = () => { if (leave()) { dirtyH = false; dlg.close(); } };
-    if (!data) return;
+        if (!data) return;
     const body = dlg.querySelector('#hbody');
     body.innerHTML = '';
     if (editor()) mine(body);
@@ -133,7 +129,7 @@
         if (r.week !== week) return;
         data = r; dirtyH = false; draw(); dlg.querySelector('#hmsg').textContent = 'تم حفظ الحصاد ✓';
       } catch (e) {
-        if (!token) return dlg.close();
+        if (!token) return;
         q('#hmsg').textContent = e.message; q('#hsave').disabled = false;
       }
     };
@@ -157,7 +153,7 @@
         if (!r.done) throw new Error('لم يُحفظ الرقم، تأكدي من تحديث الخادم');
         pin = a; open(week);
       } catch (x) {
-        if (!token) return dlg.close();
+        if (!token) return;
         msg.textContent = x.message; form.querySelector('button').disabled = false;
       }
     };
@@ -181,10 +177,22 @@
     paint();
   }
 
-  btn.onclick = e => { e.preventDefault(); who = pin = ''; dlg.showModal(); open(thisWeek()); };
-  // الرقم لا يبقى بعد إغلاق الحصاد
-  dlg.addEventListener('close', () => { who = pin = ''; data = null; dlg.innerHTML = ''; });
-  dlg.addEventListener('cancel', e => { if (!leave()) e.preventDefault(); else dirtyH = false; });
+  btn.onclick = e => {
+    e.preventDefault();
+    if (!leave()) return;
+    dirtyH = false; who = pin = '';
+    view('harvestp'); scrollTo(0, 0); open(thisWeek());
+  };
+  // الانتقال لصفحة أخرى مع تعديلات غير محفوظة يطلب التأكيد
+  document.addEventListener('click', e => {
+    if (dlg.hidden || !dirtyH || !e.target.closest('[data-home],[data-plan],[data-u]:not(small),.hsd .acts .btn')) return;
+    if (leave()) dirtyH = false; else { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  // عند مغادرة الصفحة لا يبقى الرقم السري ولا البيانات
+  new MutationObserver(() => {
+    btn.toggleAttribute('aria-current', !dlg.hidden);
+    if (dlg.hidden) { who = pin = ''; data = null; dirtyH = false; dlg.innerHTML = ''; }
+  }).observe(dlg, {attributes: true, attributeFilter: ['hidden']});
   addEventListener('beforeunload', e => { if (dirtyH) e.preventDefault(); });
 })();
 
