@@ -67,6 +67,9 @@ function doPost(e) {
     if (q.action === 'pushKey') return out({ pub: vapid_().pub });
     if (q.action === 'pushSub') return out(pushSub_(q.endpoint, unit));
     if (q.action === 'load') return out(load_(unit));
+    if (q.action === 'harvest') return out(harvest_(unit, q));
+    if (q.action === 'harvestPin') return out(harvestPin_(unit, q));
+    if (q.action === 'harvestSave') return out(harvestSave_(unit, q));
     if (q.action === 'members') {
       if (UNITS.indexOf(unit) < 0) return out({ error: 'هذا الحساب للاطلاع فقط' });
       var ml = LockService.getScriptLock(); ml.waitLock(20000);
@@ -161,6 +164,111 @@ function doPost(e) {
     }
     return out({ error: 'طلب غير معروف' });
   } catch (err) { return out({ error: 'تعذر تنفيذ الطلب: ' + err.message }); }
+}
+
+// ===== الحصاد الأسبوعي =====
+// ورقة «الحصاد»: الوحدة، الأسبوع (تاريخ الأحد)، الموظفة، اليوم، العمل المنجز، عدد الساعات
+function harvestSheet_() {
+  var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('الحصاد');
+  if (s) return s;
+  s = ss.insertSheet('الحصاد');
+  s.getRange(1,1,s.getMaxRows(),6).setNumberFormat('@');
+  s.getRange(1,1,1,6).setValues([['الوحدة','الأسبوع','الموظفة','اليوم','العمل المنجز','عدد الساعات']]);
+  s.setRightToLeft(true).setFrozenRows(1); s.setColumnWidth(5,350);
+  return s;
+}
+// ===== الأرقام السرية للحصاد =====
+// ورقة «أرقام الحصاد»: الوحدة، الموظفة، الرمز المؤقت، الرمز السري (مشفّر)
+// نسيت رقمها؟ احذفي صفها، فيُنشأ لها رمز مؤقت جديد
+function pinSheet_() {
+  var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('أرقام الحصاد');
+  if (s) return s;
+  s = ss.insertSheet('أرقام الحصاد');
+  s.getRange(1,1,s.getMaxRows(),4).setNumberFormat('@');
+  s.getRange(1,1,1,4).setValues([['الوحدة','الموظفة','الرمز المؤقت','الرمز السري (مشفّر)']]);
+  s.setRightToLeft(true).setFrozenRows(1); s.setColumnWidths(1,4,200);
+  return s;
+}
+function plainName_(v) { return String(v || '').replace(/^'/, '').trim(); }
+function ensurePins_(unit) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var s = pinSheet_(), have = read(s).filter(function (r) { return r[0] === unit; }).map(function (r) { return plainName_(r[1]); });
+    membersOf_(unit).forEach(function (m) {
+      var name = plainName_(m[1]);
+      if (name && have.indexOf(name) < 0) { s.appendRow([unit, safe(name), String(Math.floor(100000 + Math.random() * 900000)), '']); have.push(name); }
+    });
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+}
+function hashPin_(unit, name, pin) {
+  var p = PropertiesService.getScriptProperties(), salt = p.getProperty('hsalt');
+  if (!salt) { salt = Utilities.getUuid(); p.setProperty('hsalt', salt); }
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + unit + '|' + name + '|' + pin, Utilities.Charset.UTF_8));
+}
+// يرجع {setPin} لمن تدخل بالرمز المؤقت، و {ok} لمن رقمها صحيح
+function checkPin_(unit, name, pin) {
+  var cache = CacheService.getScriptCache(), key = 'hp_' + unit + name, fails = Number(cache.get(key) || 0);
+  if (fails >= 5) return { error: 'محاولات كثيرة، انتظري ١٠ دقائق' };
+  var rows = read(pinSheet_()), i = 0;
+  for (; i < rows.length; i++) if (rows[i][0] === unit && plainName_(rows[i][1]) === name) break;
+  var r = rows[i];
+  if (r && pin) {
+    if (r[3] ? r[3] === hashPin_(unit, name, pin) : r[2] === pin) { cache.remove(key); return r[3] ? { ok: true } : { setPin: true, row: i + 2 }; }
+  }
+  cache.put(key, String(fails + 1), 600);
+  return { error: 'الرقم السري غير صحيح' };
+}
+function harvestPin_(unit, q) {
+  var name = plainName_(q.name), pin = String(q.newPin || '');
+  if (!/^\d{4,6}$/.test(pin)) return { error: 'الرقم السري من ٤ إلى ٦ أرقام' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var c = checkPin_(unit, name, String(q.pin || ''));
+    if (!c.setPin) return c.error ? c : { error: 'الرقم مفعّل من قبل' };
+    pinSheet_().getRange(c.row, 3, 1, 2).setNumberFormat('@').setValues([['', hashPin_(unit, name, pin)]]);
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  return { done: true };
+}
+// الوحدة لا ترى من حصادها إلا ما يخص صاحبة الرقم الصحيح
+function harvest_(unit, q) {
+  var week = String(q.week || ''), name = plainName_(q.name), editor = UNITS.indexOf(unit) > -1, open = false;
+  if (editor) {
+    ensurePins_(unit);
+    if (name) {
+      var c = checkPin_(unit, name, String(q.pin || ''));
+      if (c.error) return c;
+      if (c.setPin) return { setPin: true };
+      open = true;
+    }
+  }
+  var rows = read(harvestSheet_()).filter(function (r) { return r[1] === week; });
+  return { week: week,
+    rows: open ? rows.filter(function (r) { return r[0] === unit && plainName_(r[2]) === name; }) : [],
+    all: seeAll(unit) ? rows.filter(function (r) { return !editor || r[0] !== unit; }) : null };
+}
+// يستبدل حصاد موظفة واحدة في أسبوع واحد فقط، ولا يمس غيره
+function harvestSave_(unit, q) {
+  if (UNITS.indexOf(unit) < 0) return { error: 'هذا الحساب للاطلاع فقط' };
+  var week = String(q.week || ''), name = plainName_(q.name);
+  if (!/^\d{4}-\d\d-\d\d$/.test(week) || !name) return { error: 'اختاري اسم الموظفة' };
+  var mine = (q.rows || []).slice(0, 100).map(function (r) {
+    return [unit, week, safe(name), safe(r[0]), safe(String(r[1] || '').slice(0, 1000)), String(Math.min(24, Math.max(0, Number(r[2]) || 0)))];
+  });
+  var c = checkPin_(unit, name, String(q.pin || ''));
+  if (!c.ok) return c.error ? c : { error: 'فعّلي رقمك السري أولاً' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var s = harvestSheet_();
+    var all = read(s).filter(function (r) { return !(r[0] === unit && r[1] === week && r[2] === name); })
+      .map(function (r) { return r.slice(0, 6).map(safe); }).concat(mine);
+    if (all.length) s.getRange(2,1,all.length,6).setNumberFormat('@').setValues(all);
+    var extra = s.getLastRow() - 1 - all.length;
+    if (extra > 0) s.getRange(all.length + 2, 1, extra, 6).clearContent();
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  return harvest_(unit, q);
 }
 
 // كل بيانات الصفحة في رد واحد
