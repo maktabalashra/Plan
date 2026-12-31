@@ -3,7 +3,7 @@
   const DAYS = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const ICON = svg('M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 15l3 3 5-5', 'class="bi"');
   const style = document.createElement('style');
-  style.textContent = '#harvestp form{max-width:420px}.hcard summary{list-style:none}#harvestp h2,#harvestp h3{color:var(--primary);margin:10px 0 6px}.hwk{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:center;font-weight:700}.hwk button,#harvestp .del{padding:8px 12px}.htbl{overflow-x:auto;margin-top:10px}.hgrid,.hrow{display:grid;grid-template-columns:80px 135px 145px minmax(200px,2.4fr) 100px 110px 44px;min-width:830px;text-align:center;border-inline-start:1px solid var(--line)}.hgrid{background:var(--primary);color:#fff;font-weight:700;font-size:14px}.hgrid span,.hrow>*{border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}.hgrid span{padding:9px 4px}.hrow>*{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;background:#fff;font-size:14px}#harvestp .hrow select,#harvestp .hrow textarea{width:100%;margin:0;padding:4px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px;text-align:center;text-align-last:center}#harvestp .hrow select{appearance:none;-webkit-appearance:none;cursor:pointer;height:40px}#harvestp .hrow textarea{resize:none;overflow:hidden;min-height:34px;line-height:1.7}#harvestp .hrow select:focus,#harvestp .hrow textarea:focus{border-color:var(--primary);background:#fff}#harvestp .hrow .del{border-width:0;border-inline-end-width:1px;border-bottom-width:1px;border-radius:0;background:#fff;color:var(--primary);padding:0;cursor:pointer}.hrow .del svg{width:20px;height:20px;margin:0}#hadd{margin-top:8px}#harvestp .hnum input{width:52px;margin:0;padding:4px;border:1px solid var(--line);border-radius:4px;text-align:center;font-size:15px}.hnum span{display:flex;flex-direction:column;margin-inline-start:4px}.hnum button{width:30px;height:26px;padding:0;border:1px solid var(--line);background:#fff;color:var(--primary);cursor:pointer;font-size:11px;touch-action:manipulation}.hpick{display:flex;gap:10px;flex-wrap:wrap}.hpick label{flex:1;min-width:180px}#harvestp .hg{position:relative;cursor:pointer}#harvestp .hg input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}.hg:focus-within{outline:2px solid var(--primary);outline-offset:-2px}.hcard,.hnone{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px}#harvestp .hcard h3{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 4px}.hcard h3 small{font-size:14px}.hcard details{border-top:1px solid var(--line)}#harvestp .hcard table{width:100%;min-width:0;table-layout:auto}#harvestp .hcard th,#harvestp .hcard td{min-width:0;padding:6px 4px;font-size:13px;overflow-wrap:anywhere}#harvestp .hcard td:first-child,#harvestp .hcard td:nth-child(3){white-space:nowrap}.hcard summary{display:flex;align-items:center;gap:8px;padding:12px 0;cursor:pointer}.hcard summary b{flex:1}.hcard summary::before{content:"◂";color:var(--primary)}.hcard details[open] summary::before{content:"▾"}.hcard summary::-webkit-details-marker{display:none}.hnone b{font-size:18px;color:#1f1f1f}.hnone p{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:16px 0 0}.hnone span{display:flex;align-items:center;justify-content:center;text-align:center;background:#f6f3f1;color:#1f1f1f;border-radius:10px;padding:20px 12px;font-size:17px;font-weight:600}@media print{#harvestp,#hbtn{display:none!important}}';
+  style.textContent = '#harvestp form{max-width:420px}.hcard summary{list-style:none}#harvestp h2,#harvestp h3{color:var(--primary);margin:10px 0 6px}.hwk{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:center;font-weight:700}.hwk button,#harvestp .del{padding:8px 12px}.htbl{overflow-x:auto;margin-top:10px}.hgrid,.hrow{display:grid;grid-template-columns:80px 135px 145px minmax(200px,2.4fr) 100px 110px 44px;min-width:830px;text-align:center;border-inline-start:1px solid var(--line)}.hgrid{background:var(--primary);color:#fff;font-weight:700;font-size:14px}.hgrid span,.hrow>*{border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}.hgrid span{padding:9px 4px}.hrow>*{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;background:#fff;font-size:14px}#harvestp .hrow select,#harvestp .hrow textarea{width:100%;margin:0;padding:4px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px;text-align:center;text-align-last:center}#harvestp .hrow select{appearance:none;-webkit-appearance:none;cursor:pointer;height:40px}#harvestp .hrow textarea{resize:none;overflow:hidden;min-height:34px;line-height:1.7}#harvestp .hrow select:focus,#harvestp .hrow textarea:focus{border-color:var(--primary);background:#fff}#harvestp .hrow .del{border-width:0;border-inline-end-width:1px;border-bottom-width:1px;border-radius:0;background:#fff;color:var(--primary);padding:0;cursor:pointer}.hrow .del svg{width:20px;height:20px;margin:0}#hadd{margin-top:8px}#harvestp .hnum input{width:52px;margin:0;padding:4px;border:1px solid var(--line);border-radius:4px;text-align:center;font-size:15px}.hnum span{display:flex;flex-direction:column;margin-inline-start:4px}.hnum button{width:30px;height:26px;padding:0;border:1px solid var(--line);background:#fff;color:var(--primary);cursor:pointer;font-size:11px;touch-action:manipulation}.hpick{display:flex;gap:10px;flex-wrap:wrap}.hpick label{flex:1;min-width:180px}#harvestp .hg{position:relative;cursor:pointer}#harvestp .hg input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}.hg:focus-within{outline:2px solid var(--primary);outline-offset:-2px}.hcard,.hnone{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px}#harvestp .hcard h3{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 4px}.hcard h3 small{font-size:14px}.hcard details{border-top:1px solid var(--line)}#harvestp .hcard table{width:100%;min-width:0;table-layout:auto}#harvestp .hcard th,#harvestp .hcard td{min-width:0;padding:6px 4px;font-size:13px;overflow-wrap:anywhere}#harvestp .hcard td:first-child,#harvestp .hcard td:nth-child(3){white-space:nowrap}.hcard summary{display:flex;align-items:center;gap:8px;padding:12px 0;cursor:pointer}.hcard summary b{flex:1}.hcard summary::before{content:"◂";color:var(--primary)}.hcard details[open] summary::before{content:"▾"}.hcard summary::-webkit-details-marker{display:none}.hnone b{font-size:18px;color:#1f1f1f}.hnone p{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:16px 0 0}.hnone span{display:flex;align-items:center;justify-content:center;text-align:center;background:#f6f3f1;color:#1f1f1f;border-radius:10px;padding:20px 12px;font-size:17px;font-weight:600}.hcard summary{font-size:19px;color:#000}.hcard summary span{font-weight:700}#harvestp .hcard h3 small{font-size:18px;font-weight:700}#harvestp .hcard th{font-size:17px}#harvestp .hcard td{font-size:17px;font-weight:600;color:#000}@media(max-width:600px){#harvestp .hcard th,#harvestp .hcard td{font-size:15px}}@media print{#harvestp,#hbtn{display:none!important}}';
   document.head.append(style);
 
   const btn = document.createElement('a');
@@ -25,7 +25,7 @@
   const store = () => { try { localStorage.setItem('hq', JSON.stringify(Object.fromEntries(queue))); } catch (e) {} };
   const keys = new Map(); // رقم أو مفتاح من دخلت فعلاً
   const next = () => [...queue].find(([, p]) => p.unit === unit && keys.has(unit + p.name));
-  let timer, run = null;
+  let timer, run = null, poll;
   const note = t => { const m = dlg.querySelector('#hmsg'); if (m) m.textContent = t; };
   const later = ms => { clearTimeout(timer); timer = setTimeout(send, ms); };
   function send() {
@@ -235,7 +235,7 @@
         const rows = mineRows(u);
         return `<div class="hcard"><h3>${u}<small>${show_(sum(rows))} ساعة</small></h3>` + [...new Set(rows.map(r => r[2]))].map(n => {
           const own = rows.filter(r => r[2] === n);
-          return `<details${pickN ? ' open' : ''}><summary><b>${esc(n)}</b><span>${show_(sum(own))} ساعة</span></summary><div class="scroll"><table><tr><th>اليوم</th><th>العمل المنجز</th><th>الساعات</th><th>ملاحظات</th></tr>${own.map(r => `<tr><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${show_(Number(r[5]))}</td><td>${esc(r[6])}</td></tr>`).join('')}</table></div></details>`;
+          return `<details data-k="${esc(u + '|' + n)}"${pickN ? ' open' : ''}><summary><b>${esc(n)}</b><span>${show_(sum(own))} ساعة</span></summary><div class="scroll"><table><tr><th>اليوم</th><th>العمل المنجز</th><th>الساعات</th><th>ملاحظات</th></tr>${own.map(r => `<tr><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${show_(Number(r[5]))}</td><td>${esc(r[6])}</td></tr>`).join('')}</table></div></details>`;
         }).join('') + '</div>';
       }).join('') + (empty.length ? `<div class="hnone"><b>لم يُسجَّل حصاد هذا الأسبوع</b><p>${empty.map(u => `<span>${u}</span>`).join('')}</p></div>` : '');
     };
@@ -243,6 +243,26 @@
     pickUnit.onchange = () => { pickU = pickUnit.value; fill(); paint(); };
     pickName.onchange = () => { pickN = pickName.value; paint(); };
     fill(); paint();
+
+    // تحديث تلقائي: ما يُسجَّل يظهر دون تحديث الصفحة
+    const shownWeek = week;
+    let asking = false;
+    const refresh = async () => {
+      if (!box.isConnected) return clearInterval(poll);
+      if (asking || document.hidden || !token) return;
+      asking = true;
+      try {
+        const r = await api({action: 'harvest', week: shownWeek, name: '', pin: ''});
+        if (box.isConnected && r.all && JSON.stringify([r.all, r.staff]) !== JSON.stringify([data.all, data.staff])) {
+          const opened = [...out.querySelectorAll('details[open]')].map(d => d.dataset.k);
+          data.all = r.all; data.staff = r.staff; fill(); paint();
+          out.querySelectorAll('details').forEach(d => { if (opened.includes(d.dataset.k)) d.open = true; });
+        }
+      } catch (e) {}
+      asking = false;
+    };
+    clearInterval(poll);
+    poll = setInterval(refresh, 15000);
   }
 
   btn.onclick = e => {
