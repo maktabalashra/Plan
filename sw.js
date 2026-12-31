@@ -21,7 +21,7 @@ self.addEventListener('notificationclick', e => {
 });
 
 // الصور والخطوط ومكتبة PDF تُحمّل من الجهاز فوراً وتُحدَّث في الخلفية
-const CACHE = 'plan-static-1';
+const CACHE = 'plan-static-2';
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   const own = u.origin === location.origin && /(\/|\.(html|css|js|webmanifest))$/.test(u.pathname);
@@ -31,8 +31,8 @@ self.addEventListener('fetch', e => {
     const hit = await c.match(r);
     const net = (own ? fetch(r.url, {cache: 'no-cache'}) : fetch(r)).then(res => { if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res; });
     if (!hit) return net;
-    // ملفات الموقع: الأحدث أولاً، والمحفوظة إذا تأخر الاتصال أكثر من ثانيتين
-    if (own) { e.waitUntil(net.catch(() => {})); return Promise.race([net.then(res => res.ok ? res : hit).catch(() => hit), new Promise(done => setTimeout(done, 2000, hit))]); }
+    // ملفات الموقع: الأحدث أولاً، والمحفوظة فقط إذا انقطع الاتصال أو تأخر أكثر من ٨ ثوانٍ
+    if (own) { e.waitUntil(net.catch(() => {})); return Promise.race([net.then(res => res.ok ? res : hit).catch(() => hit), new Promise(done => setTimeout(done, 8000, hit))]); }
     e.waitUntil(net.catch(() => {}));
     return hit;
   }));
@@ -40,3 +40,5 @@ self.addEventListener('fetch', e => {
 
 // النسخة الجديدة تعمل مباشرة
 self.addEventListener('install', () => self.skipWaiting());
+// تُحذف النسخ القديمة المحفوظة
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('plan-static-') && k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())));
