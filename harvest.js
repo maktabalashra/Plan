@@ -3,13 +3,13 @@
   const DAYS = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const ICON = svg('M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 15l3 3 5-5', 'class="bi"');
   const style = document.createElement('style');
-  style.textContent = '#hdlg{width:min(720px,96vw);max-height:92vh;border:0;border-radius:16px;padding:16px;margin:auto}#hdlg h2,#hdlg h3{color:var(--primary);margin:10px 0 6px}.hwk{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:center;font-weight:700}.hwk button,#hdlg .del{padding:8px 12px}.hrow{display:grid;grid-template-columns:110px 1fr auto auto;gap:8px;align-items:center;margin:8px 0;padding-bottom:8px;border-bottom:1px solid var(--line)}#hdlg .hrow select,#hdlg .hrow textarea,#hdlg .hrow input{margin:0;padding:8px}.hrow textarea{min-height:44px;resize:vertical}.hh{display:flex;gap:4px;align-items:center}#hdlg .hh input{width:64px;text-align:center}.hh button{width:32px;height:38px;border:0;border-radius:8px;background:#f3e9e4;color:var(--primary);cursor:pointer}@media(max-width:600px){.hrow{grid-template-columns:1fr auto}.hrow textarea{grid-column:1/-1;order:-1}.hrow select{grid-column:1/-1;order:-2}}@media print{#hdlg,#hbtn{display:none!important}}';
+  style.textContent = '#hdlg{width:min(720px,96vw);max-height:92vh;border:0;border-radius:16px;padding:16px;margin:auto}#hdlg h2,#hdlg h3{color:var(--primary);margin:10px 0 6px}.hwk{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:center;font-weight:700}.hwk button,#hdlg .del{padding:8px 12px}.hgrid,.hrow{display:grid;grid-template-columns:96px minmax(0,1fr) 78px 34px;border-inline-start:1px solid var(--line)}.hgrid{background:var(--primary);color:#fff;font-weight:700;font-size:13px;text-align:center;margin-top:10px}.hgrid span{padding:8px 2px}.hrow>*{border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;min-width:0}#hdlg .hrow select,#hdlg .hrow textarea,#hdlg .hrow input{width:100%;margin:0;padding:6px 3px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px;text-align:center}#hdlg .hrow textarea{text-align:right;resize:none;overflow:hidden;min-height:40px;line-height:1.6}#hdlg .hrow select:focus,#hdlg .hrow textarea:focus,#hdlg .hrow input:focus{border-color:var(--primary);background:#fff}.hh input{-moz-appearance:textfield;appearance:textfield}.hh input::-webkit-inner-spin-button{-webkit-appearance:none}.hh .arrows{display:flex;flex-direction:column}.hh button{width:26px;height:20px;border:0;background:#f3e9e4;color:var(--primary);font-size:9px;cursor:pointer}#hdlg .hrow .del{border:0;background:transparent;padding:0;font-size:20px;border-radius:0;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}#hadd{margin-top:8px}@media print{#hdlg,#hbtn{display:none!important}}';
   document.head.append(style);
 
-  const btn = document.createElement('button');
-  btn.type = 'button'; btn.id = 'hbtn'; btn.className = 'btn';
+  const btn = document.createElement('a');
+  btn.href = '#'; btn.id = 'hbtn'; btn.hidden = true;
   btn.innerHTML = ICON + 'الحصاد الأسبوعي';
-  document.querySelector('#plan .bar').prepend(btn);
+  document.querySelector('.hsd [data-plan]').after(btn);
 
   const dlg = document.createElement('dialog');
   dlg.id = 'hdlg';
@@ -78,7 +78,7 @@
       };
       return;
     }
-    box.innerHTML = `<h3>${esc(who)}</h3><button type="button" class="del" id="hout">خروج من حصادي</button><div id="hrows"></div>
+    box.innerHTML = `<h3>${esc(who)}</h3><button type="button" class="del" id="hout">خروج من حصادي</button><div class="hgrid" aria-hidden="true"><span>اليوم</span><span>العمل المنجز</span><span>الساعات</span><span></span></div><div id="hrows"></div>
       <button type="button" class="btn light" id="hadd">+ إضافة عمل</button>
       <p><b id="htotal"></b></p><button type="button" class="btn" id="hsave">حفظ الحصاد</button> <span id="hmsg" role="status"></span>`;
     const q = s => box.querySelector(s), list = q('#hrows');
@@ -89,16 +89,24 @@
       row.className = 'hrow';
       row.innerHTML = `<select aria-label="اليوم">${DAYS.map(d => `<option${r && r[3] === d ? ' selected' : ''}>${d}</option>`).join('')}</select>
         <textarea aria-label="العمل المنجز" placeholder="العمل المنجز" rows="1" maxlength="1000">${esc(r && r[4])}</textarea>
-        <span class="hh"><button type="button" data-n="0.5" aria-label="زيادة الساعات">▲</button><input type="number" min="0" max="24" step="0.5" inputmode="decimal" aria-label="عدد الساعات" placeholder="ساعات" value="${esc(r && r[5])}"><button type="button" data-n="-0.5" aria-label="إنقاص الساعات">▼</button></span>
-        <button type="button" class="del">حذف</button>`;
+        <span class="hh"><input type="number" min="0" max="24" step="0.5" inputmode="decimal" aria-label="عدد الساعات" value="${esc(r && r[5])}"><span class="arrows"><button type="button" data-n="0.5" aria-label="زيادة الساعات">▲</button><button type="button" data-n="-0.5" aria-label="إنقاص الساعات">▼</button></span></span>
+        <button type="button" class="del" aria-label="حذف السطر">×</button>`;
       const hours = row.querySelector('input');
       row.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { hours.value = Math.min(24, Math.max(0, (Number(hours.value) || 0) + Number(b.dataset.n))); touch(); });
       row.querySelector('.del').onclick = () => { row.remove(); touch(); };
-      row.oninput = touch;
+      const work = row.querySelector('textarea');
+      const fit = () => { work.style.height = ''; work.style.height = work.scrollHeight + 'px'; };
+      work.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); q('#hadd').click(); } };
+      row.oninput = () => { fit(); touch(); };
       list.append(row);
+      fit();
     };
     q('#hout').onclick = () => { if (!leave()) return; who = pin = ''; dirtyH = false; draw(); };
-    q('#hadd').onclick = () => { add(); touch(); };
+    q('#hadd').onclick = () => {
+      const last = list.lastElementChild;
+      add(last && ['', '', '', last.querySelector('select').value]);
+      list.lastElementChild.querySelector('textarea').focus(); touch();
+    };
     q('#hsave').onclick = async () => {
       const rows = [...list.children].map(d => [d.querySelector('select').value, d.querySelector('textarea').value.trim(), d.querySelector('input').value])
         .filter(r => r[1] || r[2]);
@@ -159,16 +167,18 @@
     paint();
   }
 
-  btn.onclick = () => { who = pin = ''; dlg.showModal(); open(thisWeek()); };
+  btn.onclick = e => { e.preventDefault(); who = pin = ''; dlg.showModal(); open(thisWeek()); };
   // الرقم لا يبقى بعد إغلاق الحصاد
   dlg.addEventListener('close', () => { who = pin = ''; data = null; dlg.innerHTML = ''; });
   dlg.addEventListener('cancel', e => { if (!leave()) e.preventDefault(); else dirtyH = false; });
   addEventListener('beforeunload', e => { if (dirtyH) e.preventDefault(); });
 })();
 
-// الحصاد لمكتب إشراف الداخل فقط: الزر يختفي في الحوية، حتى عند التبديل بين المكتبين
+// الأيقونة تظهر بعد الدخول، ولمكتب إشراف الداخل فقط
 (function () {
-  const show = () => $('hbtn').hidden = office !== 'd';
+  const plan = document.querySelector('.hsd [data-plan]');
+  const show = () => $('hbtn').hidden = !token || office !== 'd';
   new MutationObserver(show).observe($('pt'), {childList: true});
+  new MutationObserver(show).observe(plan, {attributes: true, attributeFilter: ['hidden']});
   show();
 })();
