@@ -3,7 +3,7 @@
   const DAYS = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const ICON = svg('M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 15l3 3 5-5', 'class="bi"');
   const style = document.createElement('style');
-  style.textContent = '#hdlg{width:min(720px,96vw);max-height:92vh;border:0;border-radius:16px;padding:16px;margin:auto}#hdlg h2,#hdlg h3{color:var(--primary);margin:10px 0 6px}.hwk{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:center;font-weight:700}.hwk button,#hdlg .del{padding:8px 12px}.hgrid,.hrow{display:grid;grid-template-columns:96px minmax(0,1fr) 78px 34px;border-inline-start:1px solid var(--line)}.hgrid{background:var(--primary);color:#fff;font-weight:700;font-size:13px;text-align:center;margin-top:10px}.hgrid span{padding:8px 2px}.hrow>*{border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;min-width:0}#hdlg .hrow select,#hdlg .hrow textarea,#hdlg .hrow input{width:100%;margin:0;padding:6px 3px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px;text-align:center}#hdlg .hrow textarea{text-align:right;resize:none;overflow:hidden;min-height:40px;line-height:1.6}#hdlg .hrow select:focus,#hdlg .hrow textarea:focus,#hdlg .hrow input:focus{border-color:var(--primary);background:#fff}.hh input{-moz-appearance:textfield;appearance:textfield}.hh input::-webkit-inner-spin-button{-webkit-appearance:none}.hh .arrows{display:flex;flex-direction:column}.hh button{width:26px;height:20px;border:0;background:#f3e9e4;color:var(--primary);font-size:9px;cursor:pointer}#hdlg .hrow .del{border:0;background:transparent;padding:0;font-size:20px;border-radius:0;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}#hadd{margin-top:8px}@media print{#hdlg,#hbtn{display:none!important}}';
+  style.textContent = '#hdlg{width:min(720px,96vw);max-height:92vh;border:0;border-radius:16px;padding:16px;margin:auto}#hdlg h2,#hdlg h3{color:var(--primary);margin:10px 0 6px}.hwk{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:center;font-weight:700}.hwk button,#hdlg .del{padding:8px 12px}#hdlg{width:min(1200px,98vw)}.htbl{overflow-x:auto;margin-top:10px}.hgrid,.hrow{display:grid;grid-template-columns:90px 150px 160px minmax(220px,2.4fr) 90px 44px;min-width:760px;text-align:center;border-inline-start:1px solid var(--line)}.hgrid{background:var(--primary);color:#fff;font-weight:700;font-size:14px}.hgrid span,.hrow>*{border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}.hgrid span{padding:9px 4px}.hrow>*{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;background:#fff;font-size:14px}#hdlg .hrow select,#hdlg .hrow textarea{width:100%;margin:0;padding:4px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px;text-align:center;text-align-last:center}#hdlg .hrow select{appearance:none;-webkit-appearance:none;cursor:pointer;height:40px}#hdlg .hrow textarea{resize:none;overflow:hidden;min-height:34px;line-height:1.7}#hdlg .hrow select:focus,#hdlg .hrow textarea:focus{border-color:var(--primary);background:#fff}#hdlg .hrow .del{border-width:0;border-inline-end-width:1px;border-bottom-width:1px;border-radius:0;background:#fff;color:var(--primary);padding:0;cursor:pointer}.hrow .del svg{width:20px;height:20px;margin:0}#hadd{margin-top:8px}#hdlg .hg{position:relative;cursor:pointer}#hdlg .hg input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}.hg:focus-within{outline:2px solid var(--primary);outline-offset:-2px}@media print{#hdlg,#hbtn{display:none!important}}';
   document.head.append(style);
 
   const btn = document.createElement('a');
@@ -78,26 +78,40 @@
       };
       return;
     }
-    box.innerHTML = `<h3>${esc(who)}</h3><button type="button" class="del" id="hout">خروج من حصادي</button><div class="hgrid" aria-hidden="true"><span>اليوم</span><span>العمل المنجز</span><span>الساعات</span><span></span></div><div id="hrows"></div>
+    box.innerHTML = `<h3>${esc(who)}</h3><button type="button" class="del" id="hout">خروج من حصادي</button><div class="htbl"><div class="hgrid" aria-hidden="true"><span>اليوم</span><span>الميلادي</span><span>الهجري</span><span>العمل المنجز</span><span>عدد الساعات</span><span></span></div><div id="hrows"></div></div>
       <button type="button" class="btn light" id="hadd">+ إضافة عمل</button>
       <p><b id="htotal"></b></p><button type="button" class="btn" id="hsave">حفظ الحصاد</button> <span id="hmsg" role="status"></span>`;
     const q = s => box.querySelector(s), list = q('#hrows');
-    const total = () => q('#htotal').textContent = 'مجموع الساعات: ' + arNum([...list.querySelectorAll('input')].reduce((t, i) => t + (Number(i.value) || 0), 0));
+    const total = () => q('#htotal').textContent = 'مجموع الساعات: ' + arNum([...list.querySelectorAll('.hsel')].reduce((t, i) => t + (Number(i.value) || 0), 0));
     const touch = () => { dirtyH = true; q('#hmsg').textContent = ''; total(); };
     const add = r => {
       const row = document.createElement('div');
       row.className = 'hrow';
-      row.innerHTML = `<select aria-label="اليوم">${DAYS.map(d => `<option${r && r[3] === d ? ' selected' : ''}>${d}</option>`).join('')}</select>
-        <textarea aria-label="العمل المنجز" placeholder="العمل المنجز" rows="1" maxlength="1000">${esc(r && r[4])}</textarea>
-        <span class="hh"><input type="number" min="0" max="24" step="0.5" inputmode="decimal" aria-label="عدد الساعات" value="${esc(r && r[5])}"><span class="arrows"><button type="button" data-n="0.5" aria-label="زيادة الساعات">▲</button><button type="button" data-n="-0.5" aria-label="إنقاص الساعات">▼</button></span></span>
-        <button type="button" class="del" aria-label="حذف السطر">×</button>`;
-      const hours = row.querySelector('input');
-      row.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { hours.value = Math.min(24, Math.max(0, (Number(hours.value) || 0) + Number(b.dataset.n))); touch(); });
+      const num_ = v => arNum(v).replace('.', '٫');
+      const hours = Array.from({length: 24}, (_, i) => String((i + 1) / 2));
+      const h = String((r && r[5]) || '');
+      if (h && !hours.includes(h)) hours.push(h);
+      row.innerHTML = `<div><select class="hday" aria-label="اليوم">${DAYS.map(d => `<option${r && r[3] === d ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
+        <div class="hg"><span></span><input type="date" class="hdate" aria-label="التاريخ الميلادي" min="${week}" max="${shift(week, 6)}"></div><div class="hj"></div>
+        <div><textarea aria-label="العمل المنجز" placeholder="العمل المنجز" rows="1" maxlength="1000">${esc(r && r[4])}</textarea></div>
+        <div><select class="hsel" aria-label="عدد الساعات"><option value="">اختاري</option>${hours.map(v => `<option value="${esc(v)}"${v === h ? ' selected' : ''}>${esc(num_(v))}</option>`).join('')}</select></div>
+        <button type="button" class="del" aria-label="حذف السطر">${svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', '')}</button>`;
+      // التاريخان يُحسبان من اليوم المختار في هذا الأسبوع
+      const day = row.querySelector('.hday');
+      const date = row.querySelector('.hdate');
+      const stamp = () => {
+        const iso_ = shift(week, DAYS.indexOf(day.value)), d = dates(iso_);
+        date.value = iso_;
+        row.querySelector('.hg span').textContent = d[1].replace(/\s*م$/, ''); row.querySelector('.hj').textContent = d[2];
+      };
+      date.onclick = () => { try { date.showPicker(); } catch (e) {} };
+      date.oninput = () => { if (date.value >= week && date.value <= shift(week, 6)) day.value = DAYS[new Date(date.value + 'T12:00:00Z').getUTCDay()]; };
+      stamp();
       row.querySelector('.del').onclick = () => { row.remove(); touch(); };
       const work = row.querySelector('textarea');
       const fit = () => { work.style.height = ''; work.style.height = work.scrollHeight + 'px'; };
       work.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); q('#hadd').click(); } };
-      row.oninput = () => { fit(); touch(); };
+      row.oninput = () => { stamp(); fit(); touch(); };
       list.append(row);
       fit();
     };
@@ -108,7 +122,7 @@
       list.lastElementChild.querySelector('textarea').focus(); touch();
     };
     q('#hsave').onclick = async () => {
-      const rows = [...list.children].map(d => [d.querySelector('select').value, d.querySelector('textarea').value.trim(), d.querySelector('input').value])
+      const rows = [...list.children].map(d => [d.querySelector('select').value, d.querySelector('textarea').value.trim(), d.querySelector('.hsel').value])
         .filter(r => r[1] || r[2]);
       if (rows.some(r => !r[1] || !(Number(r[2]) > 0 && Number(r[2]) <= 24))) return q('#hmsg').textContent = 'أكملي العمل المنجز وعدد الساعات في كل سطر';
       rows.sort((a, b) => DAYS.indexOf(a[0]) - DAYS.indexOf(b[0]));
