@@ -1,5 +1,5 @@
 // الخطط التشغيلية للوحدات — ملف الخادم (Google Apps Script)
-var UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات'];
+var UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات','وحدة شؤون الموظفات'];
 var BOSS = 'مديرة مكتب إشراف الداخل';
 var SEC = 'السكرتاريا';
 var MGR = 'مديرة شؤون المكاتب';
@@ -367,6 +367,9 @@ function users() {
 }
 // تضيف صف مديرة شؤون المكاتب مرة واحدة، بنفس صلاحية الاطلاع
 function addMgr_(s) {
+  // صف وحدة شؤون الموظفات يُضاف مرة واحدة للورقة الموجودة
+  var has = s.getDataRange().getDisplayValues().some(function (r) { return r[0].trim() === 'وحدة شؤون الموظفات'; });
+  if (!has) s.appendRow(['وحدة شؤون الموظفات','','']);
   var found = s.getDataRange().getDisplayValues().some(function (r) { return r[0].trim() === MGR; });
   if (!found) { s.appendRow([MGR,'','']); s.getRange(s.getLastRow(),4).setValue('نعم'); }
   return s;
@@ -377,7 +380,7 @@ function userRows_() {
   if (USERS_) return USERS_;
   var v = SpreadsheetApp.getActive().getSheetByName('المستخدمين').getDataRange().getDisplayValues();
   // التهيئة (عمود الصلاحية وصف المديرة) تعمل فقط إذا كانت ناقصة
-  var ready = v[0][3] && v.some(function (r) { return r[0].trim() === MGR; });
+  var ready = v[0][3] && v.some(function (r) { return r[0].trim() === MGR; }) && v.some(function (r) { return r[0].trim() === 'وحدة شؤون الموظفات'; });
   return USERS_ = ready ? v : users().getDataRange().getDisplayValues();
 }
 function seeAll(unit) {

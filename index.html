@@ -12,10 +12,10 @@
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <style>h1,h2,h3{font-family:'Amiri',serif}</style>
-<link rel="stylesheet" href="sidebar.css?v=12">
-<link rel="stylesheet" href="calendar.css?v=12">
+<link rel="stylesheet" href="sidebar.css?v=13">
+<link rel="stylesheet" href="calendar.css?v=13">
 <style>
 [hidden]{display:none!important}
 .bi{width:20px;height:20px;flex:none}
@@ -243,7 +243,7 @@ const OFFICES = {d: 'مكتب إشراف الداخل', h: 'مكتب إشراف 
 const BOSSES = {d: BOSS, h: 'مديرة مكتب إشراف الحوية'};
 let office = 'd', tokens = {};
 const MGR = 'مديرة شؤون المكاتب';
-const UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات'];
+const UNITS = ['وحدة المقاصف','وحدة شؤون الدارسات','وحدة الإشراف التربوي','وحدة الإشراف الإداري','وحدة تحفيظ الصغار','وحدة الاختبارات','وحدة شؤون الموظفات'];
 const HEAD = ['المهمة','اليوم','الميلادي','الهجري','المكلف بالمهمة','مكان الإقامة','عدد الساعات','المستهدف'];
 const ICONS = ['M4 8h16l-2 12H6zM9 8V5h6v3','M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c2-8 14-8 16 0','M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1v14','M9 4h6v3H9zM9 5H6v16h12V5h-3M9 14l2 2 4-4','M8 4a3 3 0 100 6 3 3 0 000-6zM3 20c0-9 10-9 10 0M17 9a2 2 0 100 4 2 2 0 000-4zM15 20c0-6 6-6 6 0','M6 3h12v18H6zM9 8h6M9 12h6M9 16h3','M4 21V8l8-5 8 5v13zM9 21v-6h6v6','M3 21h18M5 21V4h9v17M14 9h5v12M8 8h3M8 12h3M8 16h3','M4 5h16v14H4zM4 6l8 7 8-7'];
 const $ = id => document.getElementById(id);
@@ -303,7 +303,9 @@ function setBusy(list) {
 }
 const svg = (d, c) => `<svg ${c} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const names = o => UNITS.concat(BOSSES[o], SEC);
-const icon = n => ICONS[n === MGR ? 7 : n === SEC ? 8 : UNITS.includes(n) ? UNITS.indexOf(n) : 6];
+// أيقونة وحدة شؤون الموظفات: بطاقة موظفة
+const STAFF_ICON = 'M3 5h18v14H3zM9 9a2 2 0 100 4 2 2 0 000-4zM6 17c0-4 6-4 6 0M14 10h4M14 14h4';
+const icon = n => n === 'وحدة شؤون الموظفات' ? STAFF_ICON : ICONS[n === MGR ? 7 : n === SEC ? 8 : UNITS.includes(n) ? UNITS.indexOf(n) : 6];
 const tile = o => n => `<button type="button" class="tile" data-u="${n}" data-o="${o}">${svg(icon(n), 'class="ico"')}<b>${n}</b></button>`;
 const link = o => n => `<a href="#" data-u="${n}" data-o="${o}">${svg(icon(n), '')}${n}</a>`;
 $('units').innerHTML = names('d').map(tile('d')).join('');
@@ -938,10 +940,10 @@ try { const s = JSON.parse(localStorage.getItem('s')); if (s) {
 } } catch (e) {}
 </script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="pdf.js?v=12"></script>
-<script src="calendar.js?v=12"></script>
-<script src="fold.js?v=12"></script>
-<script src="harvest.js?v=12"></script>
-<script src="stay.js?v=12"></script>
+<script src="pdf.js?v=13"></script>
+<script src="calendar.js?v=13"></script>
+<script src="fold.js?v=13"></script>
+<script src="harvest.js?v=13"></script>
+<script src="stay.js?v=13"></script>
 </body>
 </html>
