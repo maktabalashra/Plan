@@ -3,7 +3,7 @@
   const DAYS = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const ICON = svg('M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 15l3 3 5-5', 'class="bi"');
   const style = document.createElement('style');
-  style.textContent = '#harvestp form{max-width:420px}.hcard summary{list-style:none}#harvestp h2,#harvestp h3{color:var(--primary);margin:10px 0 6px}.htabs{display:flex;border-bottom:2px solid var(--line);margin-bottom:12px}#harvestp .htabs button{flex:1;margin:0 0 -2px;padding:12px 6px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#555;font:inherit;font-weight:700;cursor:pointer}#harvestp .htabs button[aria-pressed=true]{color:var(--primary);border-bottom-color:var(--primary)}.hwk{text-align:center;font-weight:700}#harvestp .del{padding:8px 12px}.htbl{overflow-x:auto;margin-top:10px}.hgrid,.hrow{display:grid;grid-template-columns:80px 135px 145px minmax(200px,2.4fr) 100px 110px 44px;min-width:830px;text-align:center;border-inline-start:1px solid var(--line)}.hgrid{background:var(--primary);color:#fff;font-weight:700;font-size:14px}.hgrid span,.hrow>*{border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}.hgrid span{padding:9px 4px}.hrow>*{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;background:#fff;font-size:14px}#harvestp .hrow select,#harvestp .hrow textarea{width:100%;margin:0;padding:4px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px;text-align:center;text-align-last:center}#harvestp .hrow select{appearance:none;-webkit-appearance:none;cursor:pointer;height:40px}#harvestp .hrow textarea{resize:none;overflow:hidden;min-height:34px;line-height:1.7}#harvestp .hrow select:focus,#harvestp .hrow textarea:focus{border-color:var(--primary);background:#fff}#harvestp .hrow .del{border-width:0;border-inline-end-width:1px;border-bottom-width:1px;border-radius:0;background:#fff;color:var(--primary);padding:0;cursor:pointer}.hrow .del svg{width:20px;height:20px;margin:0}#hadd{margin-top:8px}#harvestp .hnum input{width:52px;margin:0;padding:4px;border:1px solid var(--line);border-radius:4px;text-align:center;font-size:15px}.hnum span{display:flex;flex-direction:column;margin-inline-start:4px}.hnum button{width:30px;height:26px;padding:0;border:1px solid var(--line);background:#fff;color:var(--primary);cursor:pointer;font-size:11px;touch-action:manipulation}.hpick{display:flex;gap:10px;flex-wrap:wrap}.hpick label{flex:1;min-width:180px}#harvestp .hg{position:relative;cursor:pointer}#harvestp .hg input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}.hg:focus-within{outline:2px solid var(--primary);outline-offset:-2px}.hcard,.hnone{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px}#harvestp .hcard h3{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 4px}.hcard h3 small{font-size:14px}.hcard details{border-top:1px solid var(--line)}#harvestp .hcard table{width:100%;min-width:0;table-layout:auto}#harvestp .hcard th,#harvestp .hcard td{min-width:0;padding:6px 4px;font-size:13px;overflow-wrap:anywhere}#harvestp .hcard td:first-child,#harvestp .hcard td:nth-child(3){white-space:nowrap}.hcard summary{display:flex;align-items:center;gap:8px;padding:12px 0;cursor:pointer}.hcard summary b{flex:1}.hcard summary::before{content:"◂";color:var(--primary)}.hcard details[open] summary::before{content:"▾"}.hcard summary::-webkit-details-marker{display:none}.hnone b{font-size:18px;color:#1f1f1f}.hnone p{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:16px 0 0}.hnone span{display:flex;align-items:center;justify-content:center;text-align:center;background:#f6f3f1;color:#1f1f1f;border-radius:10px;padding:20px 12px;font-size:17px;font-weight:600}#harvestp .hcard h3 small{font-size:18px;font-weight:700}#harvestp .hcard th{font-size:17px}#harvestp .hcard td{font-size:17px;font-weight:600;color:#000}@media(max-width:600px){#harvestp .hcard th,#harvestp .hcard td{font-size:15px}}@media print{#harvestp,#hbtn{display:none!important}}';
+  style.textContent = '#harvestp form{max-width:420px}.hcard summary{list-style:none}#harvestp h2,#harvestp h3{color:var(--primary);margin:10px 0 6px}.htabs{display:flex;border-bottom:2px solid var(--line);margin-bottom:12px}#harvestp .htabs button{flex:1;margin:0 0 -2px;padding:12px 6px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#555;font:inherit;font-weight:700;cursor:pointer}#harvestp .htabs button[aria-pressed=true]{color:var(--primary);border-bottom-color:var(--primary)}.hwk{text-align:center;font-weight:700}.hfil{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0 14px}.hfil label{margin:0;flex:1 1 170px}#harvestp .harc h3{margin:16px 0 8px}#harvestp .harc td{padding:8px;vertical-align:middle}#harvestp .harc td.nw{white-space:nowrap}#harvestp .del{padding:8px 12px}.htbl{overflow-x:auto;margin-top:10px}.hgrid,.hrow{display:grid;grid-template-columns:80px 135px 145px minmax(200px,2.4fr) 100px 110px 44px;min-width:830px;text-align:center;border-inline-start:1px solid var(--line)}.hgrid{background:var(--primary);color:#fff;font-weight:700;font-size:14px}.hgrid span,.hrow>*{border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}.hgrid span{padding:9px 4px}.hrow>*{display:flex;align-items:center;justify-content:center;min-width:0;min-height:56px;background:#fff;font-size:14px}#harvestp .hrow select,#harvestp .hrow textarea{width:100%;margin:0;padding:4px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:14px;text-align:center;text-align-last:center}#harvestp .hrow select{appearance:none;-webkit-appearance:none;cursor:pointer;height:40px}#harvestp .hrow textarea{resize:none;overflow:hidden;min-height:34px;line-height:1.7}#harvestp .hrow select:focus,#harvestp .hrow textarea:focus{border-color:var(--primary);background:#fff}#harvestp .hrow .del{border-width:0;border-inline-end-width:1px;border-bottom-width:1px;border-radius:0;background:#fff;color:var(--primary);padding:0;cursor:pointer}.hrow .del svg{width:20px;height:20px;margin:0}#hadd{margin-top:8px}#harvestp .hnum input{width:52px;margin:0;padding:4px;border:1px solid var(--line);border-radius:4px;text-align:center;font-size:15px}.hnum span{display:flex;flex-direction:column;margin-inline-start:4px}.hnum button{width:30px;height:26px;padding:0;border:1px solid var(--line);background:#fff;color:var(--primary);cursor:pointer;font-size:11px;touch-action:manipulation}.hpick{display:flex;gap:10px;flex-wrap:wrap}.hpick label{flex:1;min-width:180px}#harvestp .hg{position:relative;cursor:pointer}#harvestp .hg input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}.hg:focus-within{outline:2px solid var(--primary);outline-offset:-2px}.hcard,.hnone{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px}#harvestp .hcard h3{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 4px}.hcard h3 small{font-size:14px}.hcard details{border-top:1px solid var(--line)}#harvestp .hcard table{width:100%;min-width:0;table-layout:auto}#harvestp .hcard th,#harvestp .hcard td{min-width:0;padding:6px 4px;font-size:13px;overflow-wrap:anywhere}#harvestp .hcard td:first-child,#harvestp .hcard td:nth-child(3){white-space:nowrap}.hcard summary{display:flex;align-items:center;gap:8px;padding:12px 0;cursor:pointer}.hcard summary b{flex:1}.hcard summary::before{content:"◂";color:var(--primary)}.hcard details[open] summary::before{content:"▾"}.hcard summary::-webkit-details-marker{display:none}.hnone b{font-size:18px;color:#1f1f1f}.hnone p{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:16px 0 0}.hnone span{display:flex;align-items:center;justify-content:center;text-align:center;background:#f6f3f1;color:#1f1f1f;border-radius:10px;padding:20px 12px;font-size:17px;font-weight:600}#harvestp .hcard h3 small{font-size:18px;font-weight:700}#harvestp .hcard th{font-size:17px}#harvestp .hcard td{font-size:17px;font-weight:600;color:#000}@media(max-width:600px){#harvestp .hcard th,#harvestp .hcard td{font-size:15px}}@media print{#harvestp,#hbtn{display:none!important}}';
   document.head.append(style);
 
   const btn = document.createElement('a');
@@ -13,7 +13,7 @@
 
   const dlg = $('harvestp'); // صفحة الحصاد
 
-  let week, data, weeks, inside = false, who = '', pin = '', pickU = '', pickN = '';
+  let week, data, old = false, seq = 0, inside = false, who = '', pin = '', pickU = '', pickN = '';
   // الدخول المحفوظة في هذا الجهاز (لكل وحدة) حتى «خروج»
   const saved = () => { try { return JSON.parse(localStorage.getItem('hv:' + unit)) || {}; } catch (e) { return {}; } };
   const keepLogin = v => { try { v ? localStorage.setItem('hv:' + unit, JSON.stringify(v)) : localStorage.removeItem('hv:' + unit); } catch (e) {} };
@@ -55,37 +55,37 @@
   const shift = (day, n) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
   const thisWeek = () => { const today = iso(new Date(Date.now() + 3 * 36e5)); return shift(today, -new Date(today + 'T12:00:00Z').getUTCDay()); };
   const editor = () => UNITS.includes(unit);
-  const past = () => week < thisWeek(); // انتهى الأسبوع: صار في الأرشيف
-  const span = w => dates(w)[2] + ' إلى ' + dates(shift(w, 6))[2];
-  // أسابيع الأرشيف التي فيها حصاد، الأحدث أولاً (الخادم القديم لا يرسلها: آخر ١٢ أسبوعاً)
-  const archived = () => (weeks || Array.from({length: 12}, (_, i) => shift(thisWeek(), -7 * (i + 1)))).filter(w => w < thisWeek()).sort().reverse();
   // صف الخادم: الوحدة، الأسبوع، الموظفة، اليوم، العمل، الساعات
   const sum = rows => rows.reduce((t, r) => t + (Number(r[5]) || 0), 0);
   const num = v => Number(digits(String(v)).replace(/[٫,]/g, '.')) || 0;
   const show_ = v => v ? arNum(v).replace('.', '٫') : arNum(0);
 
+  // w: تاريخ أحد الأسبوع الحالي، أو 'old' للأرشيف
   async function open(w) {
-    week = window.harvestWeek = w; data = null;
+    old = w === 'old'; week = old ? thisWeek() : w; data = null;
+    window.harvestWeek = w;
+    const my = ++seq;
     draw();
     try {
       await send();
-      if (w !== week) return;
-      const r = await api({action: 'harvest', week, name: who, pin});
-      if (w !== week) return;
+      if (my !== seq) return;
+      const r = await api({action: 'harvest', week, name: who, pin, archive: old ? '1' : ''});
+      if (my !== seq) return;
       if (r.setPin) return newPin();
       if (!r.rows) throw new Error('لم يظهر الحصاد، تأكدي من تحديث الخادم');
+      if (old && !r.archive) throw new Error('الأرشيف يحتاج تحديث Code.gs في الخادم');
       if (r.key) keepLogin({who, key: r.key});
       if (who) keys.set(unit + who, r.key || pin);
       // تعديل لم يصل للخادم بعد: يبقى ظاهراً
-      const waiting = queue.get(unit + '|' + week + '|' + who);
+      const waiting = !old && queue.get(unit + '|' + week + '|' + who);
       if (waiting) r.rows = waiting.rows.map(x => [unit, week, who, ...x]);
-      data = r; weeks = r.weeks; inside = !!who; draw();
+      data = r; inside = !!who; draw();
       if (waiting) { note('استرجعنا المسودة، جارٍ حفظها…'); send(); }
     } catch (e) {
       if (!token) return;
-      if (w !== week) return;
+      if (my !== seq) return;
       // النت مقطوع ومعها مسودة: تظهر لها وتكمل عليها
-      const draft = who && saved().who === who && queue.get(unit + '|' + week + '|' + who);
+      const draft = !old && who && saved().who === who && queue.get(unit + '|' + week + '|' + who);
       if (draft && e instanceof TypeError) {
         keys.set(unit + who, pin); inside = true;
         data = {rows: draft.rows.map(x => [unit, week, who, ...x]), all: null}; draw();
@@ -106,22 +106,21 @@
 
   function draw() {
     const locked = editor() && !inside; // قبل الدخول: شاشة الدخول فقط
-    const old = past(), list = old ? [...new Set([week, ...archived()])].sort().reverse() : [];
     dlg.innerHTML = `<h2>الحصاد — ${esc(editor() ? unit : OFFICES[office])}</h2>
       ${locked ? '' : `<div class="htabs"><button type="button" data-t="now" aria-pressed="${!old}">الحصاد الأسبوعي</button><button type="button" data-t="old" aria-pressed="${old}">أرشيف الحصاد</button></div>
-      ${old ? `<label>الأسبوع<select id="hweek">${list.map(w => `<option value="${w}"${w === week ? ' selected' : ''}>${esc(span(w))}</option>`).join('')}</select></label>`
-        : `<div class="hwk">${esc(span(week))}<br><small>${esc(dates(week)[1])} – ${esc(dates(shift(week, 6))[1])}</small></div>`}`}
+      ${old ? '' : `<div class="hwk">${esc(dates(week)[2])} إلى ${esc(dates(shift(week, 6))[2])}<br><small>${esc(dates(week)[1])} – ${esc(dates(shift(week, 6))[1])}</small></div>`}`}
       <div id="hbody">جارٍ التحميل…</div>`;
     if (!locked) {
-    dlg.querySelector('[data-t=now]').onclick = () => open(thisWeek());
-    dlg.querySelector('[data-t=old]').onclick = () => open(archived()[0] || shift(thisWeek(), -7));
-    if (old) dlg.querySelector('#hweek').onchange = e => open(e.target.value);
+      dlg.querySelector('[data-t=now]').onclick = () => open(thisWeek());
+      dlg.querySelector('[data-t=old]').onclick = () => open('old');
     }
     if (!data) return;
     const body = dlg.querySelector('#hbody');
     body.innerHTML = '';
     if (editor()) mine(body);
-    if (data.all && (!locked || !members.length)) others(body);
+    const view_ = data.all && (!locked || !members.length);
+    if (old) { if (!locked || view_) archive(body, view_); }
+    else if (view_) others(body);
   }
 
   // إدخال الموظفة: اسمها ثم رقمها السري
@@ -141,10 +140,8 @@
       };
       return;
     }
-    if (past()) {
-      box.innerHTML = `<h3>${esc(who)}</h3><button type="button" class="del" id="hout">خروج من حصادي</button>` + (data.rows.length
-        ? `<div class="hcard"><div class="scroll"><table><tr><th>اليوم</th><th>العمل المنجز</th><th>الساعات</th><th>ملاحظات</th></tr>${data.rows.map(r => `<tr><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${show_(Number(r[5]))}</td><td>${esc(r[6])}</td></tr>`).join('')}</table></div></div><p><b>مجموع الساعات: ${show_(sum(data.rows))}</b></p>`
-        : '<p>لا يوجد لكِ حصاد مسجل في هذا الأسبوع.</p>');
+    if (old) {
+      box.innerHTML = `<h3>${esc(who)}</h3><button type="button" class="del" id="hout">خروج من حصادي</button>`;
       box.querySelector('#hout').onclick = logoutMine;
       return;
     }
@@ -209,6 +206,37 @@
   }
 
   async function logoutMine() { await send(); keys.delete(unit + who); keepLogin(null); who = pin = ''; inside = false; open(thisWeek()); }
+
+  // الأرشيف: كل الأسابيع المنتهية في جدول واحد مع فرز بالتاريخ، مثل الخطة التشغيلية
+  function archive(body, viewer) {
+    const box = document.createElement('div');
+    box.className = 'harc';
+    const list = UNITS.filter(u => u !== unit);
+    const opts = a => a.map(x => `<option>${esc(x)}</option>`).join('');
+    box.innerHTML = `<div class="hfil"><label>الترتيب<select class="hsort"><option value="new">الأحدث أولاً</option><option value="old">الأقدم أولاً</option></select></label>
+      <label>من تاريخ<input type="date" class="hfrom"></label><label>إلى تاريخ<input type="date" class="hto"></label>
+      ${viewer ? `<label>الوحدة<select class="hu"><option value="">كل الوحدات</option>${opts(list)}</select></label><label>اسم الموظفة<select class="hn"><option value="">كل الموظفات</option>${opts([...new Set(data.all.map(r => r[2]))])}</select></label>` : ''}
+      <button type="button" class="btn light">مسح الفرز</button></div><div></div>`;
+    body.append(box);
+    const q = s => box.querySelector(s), out = box.lastElementChild;
+    const dayOf = r => shift(r[1], Math.max(0, DAYS.indexOf(r[3])));
+    const paint = () => {
+      const from = q('.hfrom').value, to = q('.hto').value, dir = q('.hsort').value === 'new' ? -1 : 1;
+      const pick = rows => rows.filter(r => (!from || dayOf(r) >= from) && (!to || dayOf(r) <= to)).sort((a, b) => dir * dayOf(a).localeCompare(dayOf(b)));
+      const table = (rows, names) => `<div class="scroll"><table><tr>${[...(names ? ['الموظفة'] : []), 'اليوم', 'الميلادي', 'الهجري', 'العمل المنجز', 'عدد الساعات', 'ملاحظات'].map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => { const d = dates(dayOf(r)); return `<tr>${names ? `<td>${esc(r[2])}</td>` : ''}<td>${esc(r[3])}</td><td class="nw">${esc(d[1].replace(/\s*م$/, ''))}</td><td class="nw">${esc(d[2])}</td><td>${esc(r[4])}</td><td>${show_(Number(r[5]))}</td><td>${esc(r[6])}</td></tr>`; }).join('')}</table></div><p><b>مجموع الساعات: ${show_(sum(rows))}</b></p>`;
+      const u = viewer ? q('.hu').value : '', n = viewer ? q('.hn').value : '';
+      let html = '';
+      if (who) { const own = pick(data.rows); html = own.length ? table(own) : '<p>لا يوجد حصاد مسجل لكِ في الأرشيف.</p>'; }
+      if (viewer) {
+        const all = pick(data.all).filter(r => (!u || r[0] === u) && (!n || r[2] === n));
+        html += (who ? '<h3>حصاد الوحدات</h3>' : '') + (list.filter(x => all.some(r => r[0] === x)).map(x => `<h3>${esc(x)}</h3>${table(all.filter(r => r[0] === x), true)}`).join('') || '<p>لا يوجد حصاد مسجل.</p>');
+      }
+      out.innerHTML = html;
+    };
+    box.querySelector('.hfil').onchange = paint;
+    q('.hfil button').onclick = () => { box.querySelectorAll('.hfil input').forEach(i => i.value = ''); box.querySelectorAll('.hfil select').forEach(i => i.selectedIndex = 0); paint(); };
+    paint();
+  }
 
   // أول دخول بالرمز المؤقت: تختار رقمها الخاص
   function newPin() {
@@ -284,13 +312,13 @@
       asking = false;
     };
     clearInterval(poll);
-    if (!past()) poll = setInterval(refresh, 15000);
+    poll = setInterval(refresh, 15000);
   }
 
   btn.onclick = e => {
     e.preventDefault();
-    recall(); pickU = pickN = ''; weeks = null; inside = false;
-    view('harvestp'); scrollTo(0, 0); open(window.resumeWeek || thisWeek()); window.resumeWeek = '';
+    recall(); pickU = pickN = ''; inside = false;
+    view('harvestp'); scrollTo(0, 0); open(window.resumeWeek === 'old' ? 'old' : thisWeek()); window.resumeWeek = '';
   };
   // عند مغادرة الصفحة لا يبقى الرقم السري ولا البيانات
   new MutationObserver(() => {

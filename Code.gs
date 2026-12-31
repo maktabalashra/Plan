@@ -249,13 +249,10 @@ function harvest_(unit, q) {
       open = true; key = c.key;
     }
   }
-  var every = read(harvestSheet_()), rows = every.filter(function (r) { return r[1] === week; });
+  // الأرشيف: كل الأسابيع السابقة للأسبوع المرسل
+  var archive = !!q.archive, rows = read(harvestSheet_()).filter(function (r) { return archive ? r[1] < week : r[1] === week; });
   var viewer = seeAll(unit);
-  // الأسابيع التي فيها حصاد يحق لها رؤيته، لقائمة الأرشيف
-  var weeks = every.filter(function (r) {
-    return r[0] === unit && editor ? open && plainName_(r[2]) === name : viewer;
-  }).map(function (r) { return r[1]; }).filter(function (w, i, a) { return a.indexOf(w) === i; });
-  return { week: week, key: key, weeks: weeks,
+  return { week: week, key: key, archive: archive,
     // أسماء موظفات الوحدات لقائمة البحث
     staff: viewer ? read(membersSheet_()).filter(function (r) { return !editor || r[0] !== unit; }).map(function (r) { return [r[0], plainName_(r[1])]; }) : null,
     rows: open ? rows.filter(function (r) { return r[0] === unit && plainName_(r[2]) === name; }) : [],
