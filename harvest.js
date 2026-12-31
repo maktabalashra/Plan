@@ -248,7 +248,8 @@
   // عند مغادرة الصفحة لا يبقى الرقم السري ولا البيانات
   new MutationObserver(() => {
     btn.toggleAttribute('aria-current', !dlg.hidden);
-    if (dlg.hidden) { send(); who = pin = ''; data = null; dlg.innerHTML = ''; }
+    // تحديث الخطة في الخلفية يخفي الصفحة للحظة ثم يعيدها: لا نمسح إلا إذا بقيت مخفية
+    if (dlg.hidden) setTimeout(() => { if (dlg.hidden) { send(); who = pin = ''; data = null; dlg.innerHTML = ''; } });
   }).observe(dlg, {attributes: true, attributeFilter: ['hidden']});
   document.addEventListener('visibilitychange', () => { if (document.hidden) send(); });
   // «خروج» من الموقع يحاول الحفظ وينسى الدخول، والمسودة تبقى إن تعذر
